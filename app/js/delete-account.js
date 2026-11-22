@@ -72,7 +72,11 @@
   });
 
   // ─── Modal open/close ───
+  // The session that opened the dialog. Another tab may sign in as someone
+  // else before Delete is confirmed; the request must not follow it.
+  let tokenAtOpen = null;
   function openModal() {
+    try { tokenAtOpen = window.authExchange?.getStoredAppJwt?.() || null; } catch { tokenAtOpen = null; }
     modal.setAttribute('aria-hidden', 'false');
     setStatus('', null);
     confirmBtn.disabled = false;
@@ -139,6 +143,12 @@
   }
 
   confirmBtn.addEventListener('click', async () => {
+    let tokenNow = null;
+    try { tokenNow = window.authExchange?.getStoredAppJwt?.() || null; } catch { /* treated as changed */ }
+    if (tokenNow !== tokenAtOpen) {
+      setStatus('Your sign-in changed in another tab. Close this and try again.', 'is-err');
+      return;
+    }
     confirmBtn.disabled = true;
     setStatus('Deleting your account…');
 
@@ -181,6 +191,7 @@
       localStorage.removeItem('jamat_app_user');
       localStorage.removeItem('jamat_favorites');
       localStorage.removeItem('jamat_default_mosque');
+      localStorage.removeItem('jamat.localDefaultMosqueId');
       localStorage.removeItem('jamat_reminder_prefs');
       localStorage.removeItem('jamat_auth');
       localStorage.removeItem('takbeer_fcm_topics_v1');

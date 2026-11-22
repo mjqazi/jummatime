@@ -17,6 +17,7 @@
 (function () {
   const STORAGE_TOKEN = 'jamat_app_jwt';
   const STORAGE_USER = 'jamat_app_user';
+  const EXCHANGE_TIMEOUT_MS = 20000;
 
   // Best-effort ApiError that doesn't depend on api.js having loaded
   // first. If api.js is already on the page we re-use its class so an
@@ -43,18 +44,31 @@
       throw ApiErrorCtor(0, 'JAMAT_CONFIG.apiBase is not configured');
     }
 
+    // Bounded: a request that never settles would otherwise leave the
+    // sign-in button disabled with no way to retry.
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), EXCHANGE_TIMEOUT_MS) : null;
     let res;
+    let text = '';
     try {
       res = await fetch(apiBase + '/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken }),
+        signal: controller ? controller.signal : undefined,
       });
+      // Read the body inside the timeout too: headers can arrive and the
+      // body still stall.
+      text = await res.text();
     } catch (err) {
-      throw ApiErrorCtor(0, `Network error: ${err && err.message ? err.message : err}`);
+      const timedOut = err && err.name === 'AbortError';
+      throw ApiErrorCtor(0, timedOut
+        ? 'Network error: the server took too long to respond'
+        : `Network error: ${err && err.message ? err.message : err}`);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
 
-    const text = await res.text().catch(() => '');
     let payload = null;
     if (text) {
       try { payload = JSON.parse(text); } catch { /* leave null */ }

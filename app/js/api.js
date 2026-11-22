@@ -18,7 +18,7 @@ const api = (() => {
     return typeof flag === 'boolean' ? flag : isLocalDevHost();
   }
 
-  async function request(path, { method = 'GET', body, query, requireAuth = false } = {}) {
+  async function request(path, { method = 'GET', body, query, requireAuth = false, anonymous = false } = {}) {
     const url = new URL(cfg().apiBase + path, window.location.origin);
     if (query) {
       Object.entries(query).forEach(([k, v]) => {
@@ -33,19 +33,21 @@ const api = (() => {
     //   2. Live Firebase ID token (legacy clients that haven't gone
     //      through /auth/google yet — server middleware accepts both).
     //   3. X-Dev-User-Email header (explicit local/dev auth only).
-    const appJwt = window.authExchange?.getStoredAppJwt?.() || null;
+    // `anonymous` (login / register): a wrong password must read as a
+    // credential error, never as "your session expired".
+    const appJwt = anonymous ? null : (window.authExchange?.getStoredAppJwt?.() || null);
     // `auth` is loaded as a <script type="module">, which is async. If a
     // request fires before that module is ready, fall back gracefully —
     // we'll just send no Firebase token and rely on the dev-auth header below.
     const hasAuth = typeof window.auth !== 'undefined' && window.auth?.getIdToken;
-    const fbToken = !appJwt && hasAuth ? await window.auth.getIdToken().catch(() => null) : null;
+    const fbToken = !anonymous && !appJwt && hasAuth ? await window.auth.getIdToken().catch(() => null) : null;
     const token = appJwt || fbToken;
     if (token) headers.Authorization = `Bearer ${token}`;
 
     // Dev-auth: send the chosen email so the server identifies us as that user.
     // Set by the login modal (js/app.js) into localStorage.
     const devEmail = (typeof localStorage !== 'undefined' && localStorage.getItem('jamat_dev_email')) || null;
-    if (devEmail && !token && devAuthEnabled()) headers['X-Dev-User-Email'] = devEmail;
+    if (devEmail && !token && !anonymous && devAuthEnabled()) headers['X-Dev-User-Email'] = devEmail;
 
     // If Firebase is configured we enforce auth on the client to give a nicer
     // UX. If it isn't (dev / local-only deploy), the server's bypass handles
@@ -76,7 +78,14 @@ const api = (() => {
       // route the user back to sign-in. We only clear when we *had* a
       // token; a 401 from a never-authenticated request is just "this
       // route requires login" and shouldn't disturb stored state.
-      if (res.status === 401 && token) {
+      // A rejected *Firebase* token (no app JWT stored) was never a
+      // session the UI showed as signed in, so it must not raise "session
+      // expired" for a signed-out visitor.
+      // A slow request sent with an older token can also come back 401
+      // after a fresh sign-in; it must not wipe the newer session.
+      const storedNow = window.authExchange?.getStoredAppJwt?.() || null;
+      const sameSession = appJwt ? storedNow === appJwt : !storedNow;
+      if (res.status === 401 && token && (appJwt || devEmail) && sameSession) {
         try { window.authExchange?.clearStoredAppJwt?.(); } catch {}
         try { localStorage.removeItem('jamat_dev_email'); } catch {}
         // Notify UI to refresh sign-in state. Listeners live in app.js.
@@ -208,10 +217,10 @@ const api = (() => {
     // (login modal) is responsible for storing the token via
     // window.authExchange.storeAppJwt.
     async authRegister(email, password, { preview = false } = {}) {
-      return request(preview ? '/auth/register/preview' : '/auth/register', { method: 'POST', body: { email, password } });
+      return request(preview ? '/auth/register/preview' : '/auth/register', { method: 'POST', body: { email, password }, anonymous: true });
     },
     async authLogin(email, password) {
-      return request('/auth/login', { method: 'POST', body: { email, password } });
+      return request('/auth/login', { method: 'POST', body: { email, password }, anonymous: true });
     },
     async getNearbyMosques(lat, lng, radiusKm = 5) {
       if (useMock()) return state.mosques;
@@ -262,8 +271,10 @@ const api = (() => {
       // showing months-old times for a schedule that was genuinely cleared.
       const BACKFILL_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24h
       const cached = storage.getMosqueCache?.(id, BACKFILL_MAX_AGE_MS);
+      let backfilled = false;
       if (cached) {
         if (!result.effectiveTimings && cached.effectiveTimings) {
+          backfilled = true;
           result.effectiveTimings = cached.effectiveTimings;
           result.effectiveKeeperId = result.effectiveKeeperId || cached.effectiveKeeperId || null;
           result.effectiveKeeperName = result.effectiveKeeperName || cached.effectiveKeeperName || null;
@@ -274,12 +285,15 @@ const api = (() => {
         }
         if (!result.defaultJamaatTimings && cached.defaultJamaatTimings) {
           result.defaultJamaatTimings = cached.defaultJamaatTimings;
+          backfilled = true;
         }
       }
       // Persist the richer merged result (incl. effectiveTimings + keepers)
       // for next time. adaptMosque already wrote a thinner record above;
       // this overwrite is intentional.
-      if (result.effectiveTimings || result.defaultJamaatTimings) {
+      // Not when values were borrowed from the cache: re-saving them would
+      // renew the 24h window forever and keep cleared times alive.
+      if (!backfilled && (result.effectiveTimings || result.defaultJamaatTimings)) {
         try { storage.saveMosqueCache?.(result); } catch {}
       }
       return result;

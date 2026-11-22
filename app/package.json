@@ -4,6 +4,7 @@
   "description": "JummaTime web variant of Takbeer Time; uses the shared production API. No frontend build step.",
   "scripts": {
     "test:smoke": "node ../scripts/test-app.cjs",
+    "test:signin": "node ../scripts/test-google-signin.cjs",
     "test:unit": "jest --config jest.unit.config.js",
     "test:unit:watch": "jest --watch --config jest.unit.config.js"
   },

@@ -18,8 +18,14 @@
 // doesn't need to branch.
 
 const auth = (() => {
+  const SDK = 'https://www.gstatic.com/firebasejs/10.7.1/';
   let firebaseAuth = null;
   let currentUser = null;
+  let initPromise = null;
+  // Filled by init(): everything the Google click needs, so the popup can
+  // open in the same task as the tap. Browsers (Safari and Firefox first)
+  // block a popup that opens after an awaited network import.
+  let sdk = null;
   const listeners = new Set();
 
   function isNative() {
@@ -52,23 +58,41 @@ const auth = (() => {
     return isWebFirebaseConfigured();
   }
 
-  async function init() {
+  // Memoised: concurrent callers share one load. A failed load (offline,
+  // CDN blocked) clears the memo so the next attempt can retry.
+  function init() {
     // No-op on native — the plugin manages its own auth state.
-    if (isNative()) return;
-    if (!isWebFirebaseConfigured()) return;
-    if (firebaseAuth) return;
-
-    // Dynamic import keeps Firebase out of the bundle when not configured.
-    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js');
-    const { getAuth, onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js');
-
-    const app = initializeApp(window.JAMAT_CONFIG.firebase);
-    firebaseAuth = getAuth(app);
-
-    onAuthStateChanged(firebaseAuth, (user) => {
-      currentUser = user;
-      listeners.forEach((fn) => fn(user));
+    if (isNative() || !isWebFirebaseConfigured()) return Promise.resolve();
+    if (initPromise) return initPromise;
+    initPromise = (async () => {
+      const [appMod, authMod] = await Promise.all([
+        import(SDK + 'firebase-app.js'),
+        import(SDK + 'firebase-auth.js'),
+      ]);
+      const app = appMod.initializeApp(window.JAMAT_CONFIG.firebase);
+      firebaseAuth = authMod.getAuth(app);
+      sdk = authMod;
+      authMod.onAuthStateChanged(firebaseAuth, (user) => {
+        currentUser = user;
+        listeners.forEach((fn) => fn(user));
+      });
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
     });
+    return initPromise;
+  }
+
+  function isReady() {
+    return isNative() ? !!getNativePlugin() : !!(sdk && firebaseAuth);
+  }
+
+  function googleProvider() {
+    const provider = new sdk.GoogleAuthProvider();
+    // Always show the account chooser. Without it Google silently reuses
+    // the last account, so someone who signed out cannot switch accounts.
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return provider;
   }
 
   async function signInWithGoogle() {
@@ -101,8 +125,15 @@ const auth = (() => {
       // Firebase ID token is fetched separately. The credential.idToken
       // returned from the plugin is the *Google* OAuth ID token; our
       // backend's firebase-admin.verifyIdToken expects the Firebase one.
-      const tokenRes = await plugin.getIdToken();
-      const idToken = tokenRes?.token || result?.credential?.idToken || null;
+      // Falling back to credential.idToken would send a token the backend
+      // always rejects, so a missing Firebase token is reported as such.
+      const tokenRes = await plugin.getIdToken({ forceRefresh: false });
+      const idToken = tokenRes?.token || null;
+      if (!idToken) {
+        const err = new Error('Google sign-in did not return a session token');
+        err.code = 'auth/no-id-token';
+        throw err;
+      }
       currentUser = result?.user || null;
       // Mirror the user object onto the same shape the web popup returns
       // so callers don't branch on platform.
@@ -118,11 +149,10 @@ const auth = (() => {
     }
 
     if (!isWebFirebaseConfigured()) throw new Error('Firebase is not configured');
-    await init();
-    const { GoogleAuthProvider, signInWithPopup } = await import(
-      'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js'
-    );
-    return signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+    // Normal case: init() finished at page load, so nothing is awaited
+    // before the popup opens. Only a cold or previously failed load waits.
+    if (!isReady()) await init();
+    return sdk.signInWithPopup(firebaseAuth, googleProvider());
   }
 
   async function signOut() {
@@ -140,9 +170,11 @@ const auth = (() => {
       listeners.forEach((fn) => fn(null));
       return;
     }
+    // A sign-out racing the initial load must still clear the restored
+    // Firebase session, so wait for the load instead of skipping it.
+    if (!firebaseAuth && initPromise) await initPromise.catch(() => {});
     if (!firebaseAuth) return;
-    const { signOut: fbSignOut } = await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js');
-    await fbSignOut(firebaseAuth);
+    await sdk.signOut(firebaseAuth);
   }
 
   async function getIdToken() {
@@ -173,6 +205,7 @@ const auth = (() => {
     getIdToken,
     onChange,
     isConfigured,
+    isReady,
     isNative,
     get user() { return currentUser; },
   };
@@ -182,4 +215,6 @@ const auth = (() => {
 window.auth = auth;
 
 // Kick off initialization (no-op if Firebase isn't configured / on native).
-auth.init();
+// A failed load is retried on the next init()/sign-in call, so it must not
+// surface as an unhandled rejection here.
+auth.init().catch(() => {});

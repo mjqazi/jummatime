@@ -3090,6 +3090,34 @@ em { font-family: var(--display); font-style: italic; font-weight: 500; }
 }
 #login-divider[hidden] { display: none; }
 
+/* Inline sign-in status: errors stay readable inside the modal instead of
+   flashing past in a toast behind it. */
+.login-status {
+  margin: 0.7rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--crimson, #9b2c2c) 35%, transparent);
+  background: color-mix(in srgb, var(--crimson, #9b2c2c) 8%, transparent);
+  color: var(--crimson, #9b2c2c);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  text-align: start;
+}
+.login-status[data-kind="info"] {
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  opacity: 0.8;
+  text-align: center;
+}
+.login-status[hidden] { display: none; }
+/* Sign-in can be asked for from inside a full-screen sheet (z-index 110);
+   it has to sit above it or the sheet's scrim swallows every tap. */
+#login-modal { z-index: 130; }
+/* Short phones / landscape: keep every sign-in control reachable. */
+#login-modal .modal__card { max-height: calc(100dvh - 2 * var(--pad, 1rem)); overflow-y: auto; }
+#login-modal[aria-busy="true"] .btn--google { opacity: 0.6; cursor: progress; }
+
 .drawer__submit,
 .drawer__edit {
   margin-top: 0.8rem;

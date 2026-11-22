@@ -264,6 +264,11 @@ describe('normalizeSubmittedPrayerTime', () => {
 
   it('leaves existing 24-hour PM values unchanged', () => {
     expect(R.normalizeSubmittedPrayerTime('isha', '20:15')).toBe('20:15');
+    // Late-morning Jummah / Dhuhr is a real time, not an AM/PM slip.
+    expect(R.normalizeSubmittedPrayerTime('jummah', '11:30')).toBe('11:30');
+    expect(R.normalizeSubmittedPrayerTime('dhuhr', '11:45')).toBe('11:45');
+    expect(R.normalizeSubmittedPrayerTime('jummah_2', '02:15')).toBe('14:15');
+    expect(R.normalizeSubmittedPrayerTime('isha', '00:30')).toBe('00:30');
   });
 
   it('uses prayer-name defaults for empty native time pickers', () => {

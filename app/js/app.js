@@ -562,7 +562,15 @@
     let lastToastAt = 0;
     window.addEventListener('jamat:auth-expired', () => {
       try { setEmail(null); } catch {}
+      // Same cleanup as a manual sign-out: no profile, favourites or inbox
+      // of the expired account may stay on screen, and no Firebase session
+      // may linger for api.js to fall back to.
+      view.me = null;
+      view.favorites = [];
+      try { window.auth?.signOut?.().catch(() => {}); } catch {}
       try { refreshAuthBtn(); } catch {}
+      try { refreshInbox(); } catch {}
+      try { renderActivePanel(); } catch {}
       try { renderQazaDrawer(); renderQazaSummary(); } catch {}
       // Throttle the toast so a burst of parallel 401s (favorites +
       // notifications + profile firing on boot) doesn't spam the user.
@@ -637,7 +645,7 @@
             } catch (err) {
               if (view.loginAttempt !== attempt) return;
               if (err.status === 409) {
-                toast(window.i18n.t('login.existingAccount'));
+                setLoginStatus(window.i18n.t('login.existingAccount'));
                 return;
               }
               throw err;
@@ -656,7 +664,7 @@
         }
         await afterSignIn(email);
       } catch (err) {
-        if (view.loginAttempt === attempt) toast(`Sign-in error: ${err.message || 'unknown'}`);
+        if (view.loginAttempt === attempt) setLoginStatus(`Sign-in error: ${err.message || 'unknown'}`);
       } finally {
         if (view.loginAttempt === attempt) {
           attempt.busy = false;
@@ -716,43 +724,118 @@
     });
   }
 
+  // Inline status inside the login modal. Toasts alone are easy to miss
+  // behind the modal card, and a sign-in failure needs to stay readable.
+  function setLoginStatus(msg, kind = 'error') {
+    const el = document.getElementById('login-status');
+    if (!el) { if (msg) toast(msg, 6000); return; }
+    el.textContent = msg || '';
+    el.hidden = !msg;
+    el.dataset.kind = msg ? kind : '';
+  }
+
+  // Facebook / Instagram / LINE style in-app browsers: Google refuses
+  // OAuth there (disallowed_useragent), so the popup can never succeed.
+  function isEmbeddedBrowser() {
+    if (window.auth?.isNative?.()) return false;
+    return /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|Snapchat|; wv\)/i.test(navigator.userAgent || '');
+  }
+
+  function googleSignInMessage(err) {
+    const t = (key, fallback) => window.i18n?.t(key) ?? fallback;
+    const code = err?.code || '';
+    const msg = String(err?.message || err || '');
+    if (code === 'auth/popup-blocked') {
+      return t('login.err.popupBlocked', 'Your browser blocked the Google window. Allow pop-ups for this site, then tap Continue with Google again.');
+    }
+    if (code === 'auth/network-request-failed' || err?.status === 0 || /dynamically imported module|Importing a module script failed/i.test(msg)) {
+      return t('login.err.network', 'Could not reach the sign-in service. Check your connection and try again.');
+    }
+    if (code === 'auth/operation-not-supported-in-this-environment' || code === 'auth/web-storage-unsupported') {
+      return t('login.err.unsupported', 'This browser cannot open Google sign-in. Open jummatime.com in Chrome or Safari, or use email and password.');
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return t('login.err.domain', 'Google sign-in is not enabled for this address. Use jummatime.com, or sign in with email and password.');
+    }
+    if (code === 'auth/too-many-requests') {
+      return t('login.err.tooMany', 'Too many attempts. Wait a minute and try again.');
+    }
+    if (code === 'auth/user-disabled' || err?.status === 403) {
+      return t('login.err.disabled', 'This account cannot sign in. Contact us if you think this is a mistake.');
+    }
+    if (/not registered to use OAuth2\.0|package name and SHA-1/i.test(msg)) {
+      console.error('Google sign-in Android OAuth configuration failed:', err);
+      return 'Google sign-in is not configured for this Android build. Add this app signing SHA-1 in Firebase and reinstall.';
+    }
+    return `${t('login.err.generic', 'Google sign-in did not finish. Please try again.')}${msg ? ` (${msg})` : ''}`;
+  }
+
+  function isSignInCancel(err) {
+    const code = err?.code || '';
+    // Web (Firebase JS SDK popup) uses err.code; native (Capacitor plugin
+    // -> Android Credential Manager) only says "cancel" in the message.
+    return code === 'auth/popup-closed-by-user'
+      || code === 'auth/cancelled-popup-request'
+      || code === 'auth/user-cancelled'
+      || /cancel(l)?ed/i.test(String(err?.message || err || ''));
+  }
+
+  let googleSignInInFlight = false;
+
   async function handleGoogleSignIn() {
+    if (googleSignInInFlight) return;
     if (!window.auth?.signInWithGoogle || !window.authExchange?.exchangeFirebaseToken) {
-      toast('Google sign-in is not available');
+      setLoginStatus(window.i18n?.t('login.err.unavailable') ?? 'Google sign-in is not available right now. Use email and password instead.');
       return;
     }
-    const btn = document.getElementById('login-google');
-    if (btn) btn.disabled = true;
+    if (isEmbeddedBrowser()) {
+      setLoginStatus(window.i18n?.t('login.err.embedded') ?? 'Google does not allow sign-in inside this in-app browser. Open jummatime.com in Chrome or Safari, or use email and password.');
+      return;
+    }
+    googleSignInInFlight = true;
+    setLoginStatus('');
+    // signInWithGoogle() is called before any await so the popup opens
+    // inside the tap (a later open gets blocked as a pop-up). Controls
+    // are disabled after the call for the same reason.
+    const pending = window.auth.signInWithGoogle();
+    setLoginBusy(true);
+    let firebaseSignedIn = false;
     try {
-      const credential = await window.auth.signInWithGoogle();
-      // Firebase popup result has .user with getIdToken().
+      const credential = await pending;
+      firebaseSignedIn = true;
+      setLoginStatus(window.i18n?.t('login.finishing') ?? 'Finishing sign-in…', 'info');
       const idToken = await credential.user.getIdToken();
-      const data = await window.authExchange.exchangeFirebaseToken(idToken);
+      let data;
+      try {
+        data = await window.authExchange.exchangeFirebaseToken(idToken);
+      } catch (err) {
+        // One retry for a dropped connection or a restarting server; the
+        // user already picked an account and should not have to redo it.
+        if (!(err?.status === 0 || err?.status >= 500)) throw err;
+        await new Promise(r => setTimeout(r, 1200));
+        data = await window.authExchange.exchangeFirebaseToken(idToken);
+      }
+      const email = data.user?.email || credential.user?.email;
+      if (!email) throw new Error('Account has no email address');
       // Mirror the email into the existing dev-auth slot so getEmail()
       // and the auth-btn UI both keep working without a refactor. The
       // app JWT in localStorage is what api.js actually sends.
-      setEmail(data.user.email);
-      await afterSignIn(data.user.email);
+      setEmail(email);
+      setLoginStatus('');
+      await afterSignIn(email);
     } catch (err) {
-      // Cancellation isn't an error — the user just dismissed the picker.
-      // Web (Firebase JS SDK popup) uses err.code; native (Capacitor
-      // Firebase Authentication plugin → Android Credentials Manager)
-      // surfaces it via err.message containing "cancel" (no code).
-      const code = err?.code || '';
-      const msg = String(err?.message || err || '');
-      if (
-        code === 'auth/popup-closed-by-user' ||
-        code === 'auth/cancelled-popup-request' ||
-        /cancel(l)?ed|canceled|cancelled/i.test(msg)
-      ) return;
-      if (/not registered to use OAuth2\.0|package name and SHA-1/i.test(msg)) {
-        console.error('Google sign-in Android OAuth configuration failed:', err);
-        toast('Google sign-in is not configured for this Android build. Add this app signing SHA-1 in Firebase and reinstall.');
-        return;
+      // Half-finished sign-in: Google accepted the account but the app
+      // session was not established. Drop both sides so no request goes
+      // out carrying a Firebase token while the UI says signed out.
+      if (firebaseSignedIn && !getEmail()) {
+        window.authExchange?.clearStoredAppJwt?.();
+        await window.auth.signOut?.().catch(() => {});
       }
-      toast(`Google sign-in failed: ${err?.message || err}`);
+      // Cancellation isn't an error: the user just dismissed the picker.
+      setLoginStatus(isSignInCancel(err) ? '' : googleSignInMessage(err));
     } finally {
-      if (btn) btn.disabled = false;
+      googleSignInInFlight = false;
+      setLoginBusy(false);
     }
   }
 
@@ -773,6 +856,11 @@
     refreshQazaFromServer();
     closeLogin();
     await loadProfile();
+    // The first authenticated call can reject the new token (account
+    // removed, server secret rotated). api.js has already cleared the
+    // session and said so; do not then welcome the user or replay the
+    // action as if sign-in had worked.
+    if (!getEmail()) return;
     await loadFavorites();
     renderActivePanel();
     hydrateDefaultMosque();
@@ -783,6 +871,9 @@
   }
 
   function setLoginBusy(busy) {
+    // A Google sign-in owns the modal until it settles; an email attempt
+    // finishing meanwhile must not re-enable the controls under it.
+    if (!busy && googleSignInInFlight) return;
     loginModal.querySelectorAll('#login-form input, #login-form button, #login-google, #signup-confirm, #signup-cancel')
       .forEach(el => { el.disabled = busy; });
     loginModal.setAttribute('aria-busy', String(busy));
@@ -790,6 +881,7 @@
 
   function resetLoginStep() {
     view.loginAttempt = null;
+    setLoginStatus('');
     document.getElementById('login-entry').hidden = false;
     document.getElementById('signup-confirmation').hidden = true;
     document.getElementById('signup-email').textContent = '';
@@ -805,8 +897,17 @@
 
   function openLoginInternal() {
     resetLoginStep();
+    // Retry a failed SDK load now, so the Google tap can open its popup
+    // immediately instead of waiting on the network.
+    window.auth?.init?.().catch(() => {});
     loginModal.setAttribute('aria-hidden', 'false');
-    setTimeout(() => loginForm.querySelector('input')?.focus(), 60);
+    setTimeout(() => {
+      const google = document.getElementById('login-google');
+      // Focusing the email field on a phone raises the keyboard over the
+      // Google button, the option most people want.
+      if (google && !google.hidden) google.focus();
+      else loginForm.querySelector('input')?.focus();
+    }, 60);
   }
   function closeLoginInternal() {
     resetLoginStep();
@@ -818,8 +919,14 @@
   }
   function closeLogin() {
     view.loginAttempt = null;
-    if (location.hash === '#login') history.back();
-    else closeLoginInternal();
+    if (location.hash === '#login' && history.state?.overlay === 'login') {
+      history.back();
+      return;
+    }
+    // Opened by a direct link to #login: there is no entry of ours to go
+    // back to, and history.back() would leave the site.
+    if (location.hash === '#login') history.replaceState({ overlay: '' }, '', location.pathname + location.search);
+    closeLoginInternal();
   }
 
   // ─── Data loading ───
@@ -5011,11 +5118,17 @@
   }
 
   let submitTimingsInFlight = false;
+  // Long enough for a cold GPS start outdoors; requestCaptureLocation's own
+  // timeout is 8 s, so this never waits on a request that has given up.
+  const SUBMIT_LOCATION_WAIT_MS = 8000;
 
   async function submitTimings() {
     if (!view.selected) return;
     if (submitTimingsInFlight) return;
     if (!requireSignIn('submit prayer times', () => submitTimings())) return;
+    // Captured now: the location wait below can take seconds, and opening
+    // another masjid meanwhile must not send these times to it.
+    const mosqueId = view.selected.id;
     const form = drawerEls.submitForm;
     const get = (n) => {
       const value = form.querySelector(`[name="${n}"]`)?.value || undefined;
@@ -5032,33 +5145,38 @@
       return toast(window.i18n?.t('toast.atLeastOne') ?? 'Enter at least one timing');
     }
     submitTimingsInFlight = true;
-    if (drawerEls.submitConfirm) drawerEls.submitConfirm.disabled = true;
+    const submitBtn = drawerEls.submitConfirm;
+    const submitLabel = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) submitBtn.disabled = true;
     try {
       if (scanState) {
-        scanState.captureLocation = await waitForCaptureLocation(scanState, 2000);
+        // The server applies an update straight away only when it arrives
+        // with a GPS fix at the masjid, so a fix that is still coming in is
+        // worth a short wait. Say so on the button rather than look frozen.
+        if (!scanState.captureLocation && scanState.locationPromise && submitBtn) {
+          submitBtn.textContent = tScan('submit.locating', null, 'Checking your location…');
+        }
+        scanState.captureLocation = await waitForCaptureLocation(scanState, SUBMIT_LOCATION_WAIT_MS);
         scanState.locationPromise = null;
+        if (submitBtn) submitBtn.textContent = tScan('submit.sending', null, 'Sending…');
       }
       const extras = R.buildScanSubmissionExtras(scanState);
-      const res = await api.submitTimings({ mosqueId: view.selected.id, timings, notes: get('notes'), ...extras });
-      if (res && res.applied === true) {
-        toast(tScan('scan.applied', null, "Applied to the masjid's times — you were at the masjid. The time keeper has been told."), 6000);
-      } else if (res && res.applied === false && res.applyReason === 'too-far') {
-        const received = window.i18n?.t('toast.submissionReceived') ?? 'Submission received — thank you';
-        const metres = Number.isFinite(+res.distanceM) ? Math.round(+res.distanceM) : '';
-        toast(`${received} ${tScan('scan.tooFar', { m: metres }, `You were ${metres} m from the masjid, so this goes to the time keeper for review.`)}`, 6000);
-      } else {
-        toast(window.i18n?.t('toast.submissionReceived') ?? 'Submission received — thank you');
+      const notes = get('notes');
+      const res = await api.submitTimings({ mosqueId, timings, notes, ...extras });
+      toast(submitOutcomeMessage(res), 7000);
+      // Leave the form alone if the user has moved on to another masjid.
+      if (view.selected?.id === mosqueId) {
+        form.hidden = true;
+        form.querySelectorAll('input, textarea').forEach(i => { i.value = ''; });
+        clearScanSummary();
       }
-      form.hidden = true;
-      form.querySelectorAll('input, textarea').forEach(i => { i.value = ''; });
-      clearScanSummary();
 
       // Re-fetch so the new effective timings (when the submitter is the
       // active keeper, the new schedule applies immediately) flow into
       // the drawer, the hero card's Jummah-first times list, and the
       // directory cards. Without this the user only sees their update
       // after they tap Manage, which round-trips on its own.
-      const submittedId = view.selected.id;
+      const submittedId = mosqueId;
       try {
         const fresh = await api.getMosque(submittedId);
         applyFreshMosque(fresh);
@@ -5072,8 +5190,38 @@
       toast(`Submission failed: ${err.message}`);
     } finally {
       submitTimingsInFlight = false;
-      if (drawerEls.submitConfirm) drawerEls.submitConfirm.disabled = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = submitLabel;
+      }
     }
+  }
+
+  // Tell the contributor what actually happened to their update. The old
+  // single "Submission received" line read the same whether the times
+  // changed or were parked for review, which looked like a failed update.
+  function submitOutcomeMessage(res) {
+    const received = window.i18n?.t('toast.submissionReceived') ?? 'Submission received — thank you';
+    if (res?.applied === true) {
+      return tScan('scan.applied', null, "Applied to the masjid's times — you were at the masjid. The time keeper has been told.");
+    }
+    // Not auto-applied on location, but the schedule still changed: the
+    // submitter is the time keeper, or theirs was the deciding voice.
+    if (Array.isArray(res?.scheduleChanges) && res.scheduleChanges.length) {
+      return tScan('submit.updatedNow', null, 'Times updated — everyone now sees your change.');
+    }
+    const reason = res?.applyReason;
+    if (reason === 'too-far') {
+      const metres = Number.isFinite(+res.distanceM) ? Math.round(+res.distanceM) : '';
+      return `${received} ${tScan('scan.tooFar', { m: metres }, `You were ${metres} m from the masjid, so this goes to the time keeper for review.`)}`;
+    }
+    if (reason === 'poor-fix') {
+      return `${received} ${tScan('submit.poorFix', null, 'Your location was too rough to confirm you are at the masjid, so this goes for review. Turn on precise location and submit there to apply it at once.')}`;
+    }
+    if (reason === 'no-fix') {
+      return `${received} ${tScan('submit.noFix', null, 'We could not get your location, so this goes for review. Allow location and submit at the masjid to apply it at once.')}`;
+    }
+    return received;
   }
 
   // ─── Timetable photo scan ("Take a pic") ───

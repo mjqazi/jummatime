@@ -148,7 +148,17 @@ function normalizeSubmittedPrayerTime(key, t) {
   if (!parsed) return t;
   let { h } = parsed;
   const { min } = parsed;
-  if (key !== 'fajr' && h < 12) h += 12;
+  // The form's time picker already gives 24-hour values, so only fix the
+  // clear AM/PM slip (01:30 picked for a 1:30 pm jamat). A late-morning
+  // Dhuhr or Jummah (11:00-11:59) is real in winter and must stay as
+  // typed, as must an after-midnight Isha at high latitudes.
+  const isMidday = key === 'dhuhr' || key === 'zuhr' || String(key).startsWith('jummah');
+  const lift = key !== 'fajr' && h < 12 && (
+    isMidday ? h < 11
+      : key === 'isha' ? h >= 3
+        : true
+  );
+  if (lift) h += 12;
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
