@@ -20,8 +20,10 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const API = 'https://takbeertime.com/api';
 const PER_CITY = 8;            // max masjids shown per city page
-const SCHEDULE_PAGE_CAP = 250; // safety cap on schedule pages (100/page)
+const SCHEDULE_PAGE_CAP = 2000; // safety cap on schedule pages (100/page); the API passed 250 pages in late 2026
 const CONCURRENCY = 5;
+const MAX_CRAWL_PASSES = 4;     // repeat the schedule crawl until coverage is reached
+const CRAWL_COVERAGE = 0.995;   // share of the API's schedule count that must be seen
 const MIN_KEEP_RATIO = 0.8;    // refuse to write if fewer cities than this share of the existing file's target cities
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -77,13 +79,16 @@ function cleanTimes(jummah) {
 /* ---- 1. crawl every schedule, keep ones with a Jummah time ---- */
 async function crawlSchedules() {
   const byMosque = new Map();
-  let page = 1;
-  for (; page <= SCHEDULE_PAGE_CAP; page++) {
-    const d = await getJSON(`${API}/schedules?limit=100&page=${page}`);
-    const rows = (d && d.data) || [];
+  const seenSchedules = new Set();
+
+  function take(rows) {
     for (const s of rows) {
+      if (seenSchedules.has(s.id)) continue;
+      seenSchedules.add(s.id);
       const times = cleanTimes(s.timings && s.timings.jummah);
       if (!times.length || !s.mosqueId) continue;
+      // a retired or deleted schedule is not a current Jummah time
+      if (s.isActive === false || s.deletedAt) continue;
       const prev = byMosque.get(s.mosqueId);
       const score =
         (s.verificationStatus === 'verified' ? 1000 : 0) +
@@ -100,10 +105,37 @@ async function crawlSchedules() {
         });
       }
     }
-    if (!d.pagination || !d.pagination.hasMore) break;
-    if (page % 20 === 0) process.stdout.write(`  schedules: page ${page}\r`);
   }
-  console.log(`  crawled ${page} schedule pages -> ${byMosque.size} mosques with Jummah times`);
+
+  // The API pages by creation time, and thousands of imported schedules share
+  // one timestamp, so rows shuffle between pages: a single pass skips some and
+  // repeats others, differently on every run. Crawl again until nearly every
+  // schedule the API counts has been seen.
+  let totalCount = 0;
+  for (let pass = 1; pass <= MAX_CRAWL_PASSES; pass++) {
+    const first = await getJSON(`${API}/schedules?limit=100&page=1`);
+    totalCount = (first.pagination && first.pagination.totalCount) || 0;
+    const totalPages = (first.pagination && first.pagination.totalPages) || 1;
+    if (totalPages > SCHEDULE_PAGE_CAP) {
+      console.warn(`  WARNING: ${totalPages} schedule pages is over the ${SCHEDULE_PAGE_CAP}-page cap; raise SCHEDULE_PAGE_CAP`);
+    }
+    take(first.data || []);
+    const pages = [];
+    for (let p = 2; p <= Math.min(totalPages, SCHEDULE_PAGE_CAP); p++) pages.push(p);
+    await pool(
+      pages,
+      async (p) => {
+        const d = await getJSON(`${API}/schedules?limit=100&page=${p}`);
+        take((d && d.data) || []);
+      },
+      CONCURRENCY
+    );
+    console.log(`  pass ${pass}: seen ${seenSchedules.size} of ${totalCount} schedules -> ${byMosque.size} mosques with Jummah times`);
+    if (!totalCount || seenSchedules.size >= totalCount * CRAWL_COVERAGE) break;
+  }
+  if (totalCount && seenSchedules.size < totalCount * CRAWL_COVERAGE) {
+    console.warn(`  WARNING: only ${seenSchedules.size} of ${totalCount} schedules seen after ${MAX_CRAWL_PASSES} passes; some masjids may be missing`);
+  }
   return byMosque;
 }
 
@@ -196,6 +228,23 @@ async function main() {
             (sched.verifiedSchedule ? 1e6 : 0) +
             popularity * 100 +
             sched.score
+        });
+      }
+      // The mosque search returns at most a few hundred rows per city, so in a
+      // big city a masjid with a posted time can be missing from it. The
+      // schedule crawl already knows each masjid's name and city: add those
+      // too, ranked below the ones the search returned with full details.
+      const listed = new Set(mosques.map((m) => m.id));
+      const citySlugs = new Set([slugify(city.name), slugify(city.name.replace(/ city$/i, ''))]);
+      for (const sched of scheduleByMosque.values()) {
+        if (listed.has(sched.mosqueId) || !citySlugs.has(slugify(sched.city || ''))) continue;
+        joined.push({
+          name: sched.name,
+          jummahTimes: sched.jummahTimes,
+          sourceUrl: `https://takbeertime.com/?mosque=${sched.mosqueId}`,
+          sourceLabel: 'Takbeer Time',
+          lastChecked: TODAY,
+          _rank: (sched.verifiedSchedule ? 1e6 : 0) + sched.score
         });
       }
       joined.sort((a, b) => b._rank - a._rank);

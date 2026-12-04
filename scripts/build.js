@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createRequire } = require('module');
+const { execFileSync } = require('child_process');
 const appRequire = createRequire(path.join(__dirname, '..', 'app', 'package.json'));
 const { JSDOM } = appRequire('jsdom');
 
@@ -266,13 +267,41 @@ const cities = combineCities(curatedCities, priorityCities);
   if (!fs.existsSync(p)) return;
   const times = JSON.parse(fs.readFileSync(p, 'utf8'));
   let merged = 0;
+  let dropped = 0;
+  // Clock time of midday runs from about 11:30 to 15:00 around the world, and
+  // late second sessions exist, so anything from 11:30 to 16:00 is kept.
+  const plausibleJummahTime = (t) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim());
+    if (!m) return false;
+    const minutes = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    return minutes >= 11 * 60 + 30 && minutes <= 16 * 60;
+  };
+  const isPlaceholderName = (name) => {
+    const n = String(name || '').trim();
+    return n.length < 4 || /^(masjid|mosque)$/i.test(n) || /^mosque \(osm (way|node|relation) \d+\)$/i.test(n);
+  };
   for (const city of cities) {
-    if (Array.isArray(times[city.slug]) && times[city.slug].length) {
-      city.masjids = times[city.slug];
+    if (!Array.isArray(times[city.slug])) continue;
+    // The data is crowd-posted and now feeds the page's opening answer, so
+    // drop what cannot be a Jummah time (Jummah follows midday; "20:00" is a
+    // typo) and rows whose name is only a map-import placeholder.
+    const usable = times[city.slug]
+      .map((m) => {
+        const kept = (m.jummahTimes || []).filter(plausibleJummahTime);
+        dropped += (m.jummahTimes || []).length - kept.length;
+        return Object.assign({}, m, { jummahTimes: kept });
+      })
+      .filter((m) => {
+        const ok = m.jummahTimes.length > 0 && !isPlaceholderName(m.name);
+        if (!ok && m.jummahTimes.length) dropped += m.jummahTimes.length;
+        return ok;
+      });
+    if (usable.length) {
+      city.masjids = usable;
       merged++;
     }
   }
-  console.log(`  merged real Jummah times into ${merged} cities`);
+  console.log(`  merged real Jummah times into ${merged} cities (${dropped} implausible or unnamed entries left out)`);
 })();
 
 const TOP_PAGE_PATHS = {
@@ -352,15 +381,51 @@ function ensureDirFor(filePath) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
 }
 
+const TODAY = new Date().toISOString().slice(0, 10);
+
+// Date a source file last changed, for dateModified. File mtime is useless
+// here: a fresh checkout stamps every file with today, so every page claimed
+// to be modified on each build. Use the last commit date instead, or today
+// when the file has uncommitted edits.
+const sourceDateCache = new Map();
 function fileDate(relPath) {
-  const p = path.join(ROOT, relPath);
-  if (!fs.existsSync(p)) return new Date().toISOString().slice(0, 10);
-  return new Date(fs.statSync(p).mtimeMs).toISOString().slice(0, 10);
+  if (sourceDateCache.has(relPath)) return sourceDateCache.get(relPath);
+  let date = TODAY;
+  try {
+    const git = (args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (!git(['status', '--porcelain', '--', relPath])) {
+      date = git(['log', '-1', '--format=%cs', '--', relPath]) || TODAY;
+    }
+  } catch (_) {
+    const p = path.join(ROOT, relPath);
+    if (fs.existsSync(p)) date = new Date(fs.statSync(p).mtimeMs).toISOString().slice(0, 10);
+  }
+  sourceDateCache.set(relPath, date);
+  return date;
 }
 
+function latestDate(...dates) {
+  return dates.filter(Boolean).sort().pop();
+}
+
+// "2026-05-14" -> "14 May 2026" for people; the ISO form stays in <time datetime>.
+function humanDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  if (!m) return String(iso || '');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${parseInt(m[3], 10)} ${months[parseInt(m[2], 10) - 1]} ${m[1]}`;
+}
+
+// Files written with new content this run; the sitemap uses it for lastmod.
+const changedFiles = new Set();
+const sameText = (a, b) => a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
+
+// Line endings are ignored in the comparison: on Windows git checks files out
+// with CRLF, and without this every page counted as changed on every build.
 function writeIfChanged(filePath, content) {
-  if (fs.existsSync(filePath) && fs.readFileSync(filePath, 'utf8') === content) return false;
+  if (fs.existsSync(filePath) && sameText(fs.readFileSync(filePath, 'utf8'), content)) return false;
   fs.writeFileSync(filePath, content);
+  changedFiles.add(path.relative(ROOT, filePath).split(path.sep).join('/'));
   return true;
 }
 
@@ -528,7 +593,7 @@ function masjidTimesTable(c, verified) {
     .map(
       (m) => `<tr>
             <th scope="row">${esc(m.name)}</th>
-            <td>${esc(masjidTimeText(m))}</td>
+            <td><bdi dir="ltr">${esc(masjidTimeText(m))}</bdi></td>
             <td><a href="${esc(m.sourceUrl)}" target="_blank" rel="noopener">${esc(m.sourceLabel || 'Takbeer Time')}</a>${m.lastChecked ? ` <span class="source-note">checked ${esc(m.lastChecked)}</span>` : ''}</td>
           </tr>`
     )
@@ -554,14 +619,24 @@ function masjidTimesTable(c, verified) {
 // strip of the first few verified masjids in the hero, with the checked
 // date, and a jump to the full table. Cities without verified data get
 // nothing here (no invented times) and keep the finder widget as the hero.
-function heroAnswerStrip(c) {
+// Translated pages get the same strip: masjid names, times and a date need no
+// translation, and the link reuses the locale's existing "check masjids" label.
+function heroAnswerStrip(c, locale) {
   const verified = verifiedMasjids(c);
   if (!verified.length) return '';
   const top = verified.slice(0, 3);
-  const checked = top.find((m) => m.lastChecked)?.lastChecked || fileDate('data/city-masjid-times.json');
+  const checked = checkedDate(verified);
   const items = top
-    .map((m) => `<li class="answer-strip__item"><span class="answer-strip__name">${esc(m.name)}</span><strong class="answer-strip__time">${esc(masjidTimeText(m))}</strong></li>`)
+    .map((m) => `<li class="answer-strip__item"><span class="answer-strip__name">${esc(m.name)}</span><strong class="answer-strip__time"><bdi dir="ltr">${esc(masjidTimeText(m))}</bdi></strong></li>`)
     .join('\n            ');
+  if (locale) {
+    return `<div class="answer-strip" aria-label="${esc(fill(locale.cityH1, cityVars(c, locale)))}">
+          <ul class="answer-strip__list">
+            ${items}
+          </ul>
+          <p class="answer-strip__meta"><time datetime="${esc(checked)}">${esc(checked)}</time><a class="answer-strip__more" href="#masjids">${esc(locale.checkMasjids)}</a></p>
+        </div>`;
+  }
   const more = verified.length > top.length
     ? `<a class="answer-strip__more" href="#masjids">All ${verified.length} masjids</a>`
     : `<a class="answer-strip__more" href="#masjids">Details</a>`;
@@ -569,8 +644,122 @@ function heroAnswerStrip(c) {
           <ul class="answer-strip__list">
             ${items}
           </ul>
-          <p class="answer-strip__meta"><span>Community-posted · checked ${esc(checked)}</span>${more}</p>
+          <p class="answer-strip__meta"><span>Community-posted · checked <time datetime="${esc(checked)}">${esc(humanDate(checked))}</time></span>${more}</p>
         </div>`;
+}
+
+// Most recent date any of the city's listed times was checked.
+function checkedDate(verified) {
+  return latestDate(...verified.map((m) => m.lastChecked)) || fileDate('data/city-masjid-times.json');
+}
+
+// Earliest and latest listed session, as 12-hour text, for a one-line answer.
+function cityTimeRange(verified) {
+  const all = verified
+    .flatMap((m) => m.jummahTimes)
+    .filter((t) => /^\d{1,2}:\d{2}$/.test(String(t).trim()))
+    .map((t) => String(t).trim().padStart(5, '0'))
+    .sort();
+  if (!all.length) return null;
+  return { first: fmt12(all[0]), last: fmt12(all[all.length - 1]), single: all[0] === all[all.length - 1] };
+}
+
+// The search result is where "jummah time in <city>" gets answered first, so
+// the title leads with that phrase and stays within about 60 characters.
+function cityTitle(c) {
+  const full = `Jummah Time in ${c.name} – Jumma & Friday Prayer Times`;
+  return full.length <= 60 ? full : `Jummah Time in ${c.name} – Friday Prayer Times`;
+}
+
+// Cities with listed times put the times in the description; the rest say
+// plainly what the page offers. Never longer than 160 characters.
+function cityDescription(c) {
+  const verified = verifiedMasjids(c);
+  if (!verified.length) {
+    const tail = 'most masjids pray between 12:30 and 2:00 pm. Find the exact Jumma time at masjids near you, free.';
+    const withCountry = `Jummah (Friday prayer) time in ${c.name}, ${c.country}: ${tail}`;
+    return withCountry.length <= 160 ? withCountry : `Jummah (Friday prayer) time in ${c.name}: ${tail}`;
+  }
+  const count = verified.length === 1 ? '1 masjid' : `${verified.length} masjids`;
+  const tail = ` ${count} with community-posted Friday prayer times, checked ${humanDate(checkedDate(verified))}.`;
+  let text = `Jummah times in ${c.name}: ${verified[0].name} ${masjidTimeText(verified[0])}`;
+  for (const m of verified.slice(1)) {
+    const next = `${text}; ${m.name} ${masjidTimeText(m)}`;
+    if (next.length + 1 + tail.length > 160) break;
+    text = next;
+  }
+  const out = `${text}.${tail}`;
+  return out.length <= 160 ? out : `Jummah times in ${c.name}:${tail}`;
+}
+
+// One source for the FAQ, used for both the visible section and the JSON-LD
+// so the two can never drift apart.
+function cityFaq(c) {
+  const verified = verifiedMasjids(c);
+  const tz = c.timezone && c.timezone !== 'local time' ? ` (${c.timezone})` : '';
+  let first;
+  if (verified.length) {
+    const listed = verified.slice(0, 5).map((m) => `${m.name} at ${masjidTimeText(m)}`).join('; ');
+    first = `Community-posted Jummah times in ${c.name}: ${listed}. These were last checked on ${humanDate(checkedDate(verified))}. Each masjid sets its own time and it shifts through the year with Dhuhr${tz}, so confirm with the masjid before you set out.`;
+  } else {
+    first = `Jumma, also spelled Jummah, is prayed after midday on Friday in ${c.name}, replacing the Dhuhr prayer. Most masjids hold it between 12:30 pm and 2:00 pm, but the exact jamat time is set by each masjid and shifts through the year with Dhuhr${tz}. Use the Find masjids near me button or the free JummaTime app for the current time at a masjid near you.`;
+  }
+  return [
+    { q: `What time is Jumma or Jummah in ${c.name}?`, a: first },
+    {
+      q: `How do I find a masjid for Jummah in ${c.name}?`,
+      a: `Open JummaTime on the web or install the free Android app, allow location access, and open the masjid map. It shows masjids near you in ${c.name} with current Jumma, Jummah, and jamat times posted by local timekeepers.`
+    },
+    {
+      q: `Do masjids in ${c.name} hold more than one Jummah?`,
+      a: 'Many larger masjids do, especially in busy areas, to fit working congregations. JummaTime lists each Jummah session and its start time so you can pick the one you can reach.'
+    }
+  ];
+}
+
+// Opening paragraph under the hero. With listed times it states them; without,
+// it gives the usual window and never a made-up time.
+function cityQuickAnswer(c) {
+  const verified = verifiedMasjids(c);
+  const range = verified.length ? cityTimeRange(verified) : null;
+  if (!range) {
+    return `<strong>Jumma in ${esc(c.name)}</strong>, also spelled <strong>Jummah</strong>, is not one fixed city-wide time. It is prayed after Dhuhr,
+            and each masjid sets its own jamat time, often between <strong>12:30 PM and 2:00 PM</strong>.
+            To find the current <strong>Jummah time near you in ${esc(c.name)}</strong>, tap “Find masjids near me”
+            or install the free <strong>JummaTime</strong> app.`;
+  }
+  const count = verified.length === 1 ? 'the 1 masjid' : `the ${verified.length} masjids`;
+  const when = range.single
+    ? `at <strong>${esc(range.first)}</strong>`
+    : `between <strong>${esc(range.first)}</strong> and <strong>${esc(range.last)}</strong>`;
+  return `<strong>Jummah in ${esc(c.name)}</strong>, also spelled <strong>Jumma</strong>, starts ${when} at ${count} listed
+            <a href="#masjids">below</a>, for example <strong>${esc(verified[0].name)} at ${esc(masjidTimeText(verified[0]))}</strong>.
+            Times are community-posted and were last checked on ${esc(humanDate(checkedDate(verified)))}. There is no single city-wide time:
+            each masjid sets its own, and it moves with Dhuhr through the year. For masjids near you, tap “Find masjids near me”
+            or install the free <strong>JummaTime</strong> app.`;
+}
+
+// Other cities in the same country: the closest thing a visitor is likely to
+// want next, and a tighter set of internal links than the full city list.
+function sameCountryCities(c) {
+  return cities.filter((other) => other.country === c.country && other.slug !== c.slug);
+}
+
+function relatedCitiesSection(c) {
+  const related = sameCountryCities(c);
+  if (!related.length) return '';
+  const links = related
+    .map((o) => `<a class="city-link" href="/jumma-time/${o.slug}.html">Jummah time in ${esc(o.name)} <span>${esc(o.country)}</span></a>`)
+    .join('');
+  return `<section class="section-tight">
+      <div class="wrap">
+        <p class="eyebrow">${esc(c.country)}</p>
+        <h2>More Jummah times: ${esc(c.country)}</h2>
+        <div class="city-grid" style="margin-top:1.2rem">${links}</div>
+      </div>
+    </section>
+
+    `;
 }
 
 function cityMasjidSection(c) {
@@ -719,6 +908,26 @@ function googleAnalyticsTag() {
   </script>`;
 }
 
+// Web fonts load without blocking the first paint: the stylesheet is fetched
+// as "print" and switched on when it arrives, and text shows in the fallback
+// font until then (the font CSS already asks for display=swap).
+const FONT_LINK_RE = /  <link href="(https:\/\/fonts\.googleapis\.com\/css2\?family=Cormorant\+Garamond[^"]+)" rel="stylesheet" \/>/;
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap';
+function fontLinks(css) {
+  const href = (css || FONT_CSS).replace(/&(?!amp;)/g, '&amp;');
+  return [
+    '  <link rel="preload" as="style" href="' + href + '" />',
+    '  <link rel="stylesheet" href="' + href + '" media="print" onload="this.media=\'all\'" />',
+    '  <noscript><link rel="stylesheet" href="' + href + '" /></noscript>'
+  ].join('\n');
+}
+
+// Hand-written pages carry the old blocking font link; swap it at build time,
+// keeping whichever font list the page asked for.
+function injectFontLinks(html) {
+  return html.replace(FONT_LINK_RE, (_, css) => fontLinks(css));
+}
+
 function head(opts) {
   const lang = opts.lang || 'en';
   const dir = opts.dir ? ` dir="${opts.dir}"` : '';
@@ -770,7 +979,7 @@ ${alternateLinks}
   <meta name="twitter:image:alt" content="Jumma Time helps travelers find Friday prayer times at nearby masjids." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+${fontLinks()}
   <link rel="stylesheet" href="/css/jummatime.css?v=3" />
   <script src="/js/jummatime.js" defer></script>
 ${googleAnalyticsTag()}
@@ -893,8 +1102,13 @@ function localizedWidget(locale) {
         </aside>`;
 }
 
-function localizedCityGrid(locale) {
-  return cities
+// On a city page, cities in the same country come first and the page does
+// not link to itself.
+function localizedCityGrid(locale, current) {
+  const list = current
+    ? sameCountryCities(current).concat(cities.filter((c) => c.country !== current.country))
+    : cities;
+  return list
     .map(
       (c) =>
         `<a class="city-link" href="${cityPath(c, locale)}">${esc(fill(locale.cityH1, cityVars(c, locale)))} <span>${esc(localizedCountryName(c.country, locale))}</span></a>`
@@ -955,6 +1169,16 @@ function localizedFooter(locale, currentPath) {
 function cityPage(c) {
   const url = `${SITE}/jumma-time/${c.slug}.html`;
   const masjidListNode = cityMasjidItemListNode(c, url);
+  const verified = verifiedMasjids(c);
+  const faq = cityFaq(c);
+  const title = cityTitle(c);
+  const description = cityDescription(c);
+  const modified = latestDate(
+    fileDate('data/cities.json'),
+    fileDate('data/priority-cities.json'),
+    verified.length ? checkedDate(verified) : null
+  );
+  const placeLine = c.timezone && c.timezone !== 'local time' ? `${esc(c.country)} &middot; ${esc(c.timezone)}` : esc(c.country);
   const jsonldNodes = [
     imageNode(`${url}#primaryimage`),
     {
@@ -962,7 +1186,7 @@ function cityPage(c) {
       '@id': `${url}#webpage`,
       url: url,
       name: `Jumma / Jummah time in ${c.name}`,
-      description: `Find community-posted Jumma and Jummah Friday prayer times at masjids in ${c.name}, ${c.country}.`,
+      description,
       about: `Finding Jumma and Jummah (Friday prayer) times at masjids in ${c.name}, ${c.country}`,
       keywords: SITE_KEYWORDS.concat([
         `Jumma time in ${c.name}`,
@@ -972,7 +1196,7 @@ function cityPage(c) {
       ]).join(', '),
       isPartOf: { '@id': WEBSITE_ID },
       primaryImageOfPage: { '@id': `${url}#primaryimage` },
-      dateModified: fileDate('data/cities.json'),
+      dateModified: modified,
       inLanguage: 'en',
       breadcrumb: { '@id': `${url}#breadcrumb` },
       mainEntity: { '@id': `${url}#faq` },
@@ -986,32 +1210,19 @@ function cityPage(c) {
     {
       '@type': 'FAQPage',
       '@id': `${url}#faq`,
-      mainEntity: [
-        {
-          '@type': 'Question',
-          name: `What time is Jumma or Jummah in ${c.name}?`,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: `Jumma, also spelled Jummah, is prayed after midday on Friday in ${c.name}, replacing the Dhuhr prayer. The exact jamat time is set by each masjid and shifts through the year with Dhuhr (${c.timezone}). To find the current time at a masjid near you, use the Find masjids near me button or install the free JummaTime app.`
-          }
-        },
-        {
-          '@type': 'Question',
-          name: `How do I find a masjid for Jummah in ${c.name}?`,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: `Install JummaTime, allow location access, and open the masjid map. It shows masjids near you in ${c.name} with current Jumma, Jummah, and jamat times posted by local timekeepers.`
-          }
-        }
-      ]
+      mainEntity: faq.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: { '@type': 'Answer', text: item.a }
+      }))
     }
   ];
   if (masjidListNode) jsonldNodes.push(masjidListNode);
   const jsonldGraph = jsonld(jsonldNodes);
 
   return `${head({
-    title: `Jumma / Jummah Time in ${c.name}: Friday Prayer at Masjids | Jumma Time`,
-    description: `Find Jumma and Jummah prayer times in ${c.name}. Check nearby masjids, multiple Friday prayer sessions, and current jamat times in the free JummaTime app.`,
+    title,
+    description,
     url: url,
     alternates: cityAlternates(c),
     jsonld: jsonldGraph
@@ -1027,7 +1238,7 @@ ${HEADER}
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
-          <p class="eyebrow">${esc(c.country)} &middot; ${esc(c.timezone)}</p>
+          <p class="eyebrow">${placeLine}</p>
           <h1>Jumma / Jummah time in <span class="accent">${esc(c.name)}</span></h1>
           <p class="hero__lead">
             Need Jummah in ${esc(c.name)} this Friday? Compare nearby masjids and community-posted
@@ -1049,10 +1260,7 @@ ${HEADER}
         <div class="quick-answer">
           <span class="eyebrow">Quick answer</span>
           <p>
-            <strong>Jumma in ${esc(c.name)}</strong>, also spelled <strong>Jummah</strong>, is not one fixed city-wide time. It is prayed after Dhuhr,
-            and each masjid sets its own jamat time, often between <strong>12:30 PM and 2:00 PM</strong>.
-            To find the current <strong>Jummah time near you in ${esc(c.name)}</strong>, tap “Find masjids near me”
-            or install the free <strong>JummaTime</strong> app.
+            ${cityQuickAnswer(c)}
           </p>
         </div>
       </div>
@@ -1086,18 +1294,14 @@ ${HEADER}
         <p class="eyebrow">Quick answers</p>
         <h2>Jumma / Jummah in ${esc(c.name)} — FAQ</h2>
         <div style="margin-top:1.2rem">
-          <details>
-            <summary>What time is Jumma or Jummah in ${esc(c.name)}?</summary>
-            <p>Jumma, also spelled Jummah, is prayed after midday on Friday in ${esc(c.name)}, replacing Dhuhr. The exact jamat time is set by each masjid and shifts through the year with Dhuhr (${esc(c.timezone)}). Use the Find masjids near me button or the JummaTime app for the current time at a masjid near you.</p>
-          </details>
-          <details>
-            <summary>How do I find a masjid for Jummah in ${esc(c.name)}?</summary>
-            <p>Install JummaTime, allow location access, and open the masjid map. It shows masjids near you in ${esc(c.name)} with current Jumma, Jummah, and jamat times posted by local timekeepers.</p>
-          </details>
-          <details>
-            <summary>Do masjids in ${esc(c.name)} hold more than one Jummah?</summary>
-            <p>Many larger masjids do, especially in busy areas, to fit working congregations. The app lists each Jummah session and its start time so you can pick the one you can reach.</p>
-          </details>
+          ${faq
+            .map(
+              (item) => `<details>
+            <summary>${esc(item.q)}</summary>
+            <p>${esc(item.a)}</p>
+          </details>`
+            )
+            .join('\n          ')}
         </div>
       </div>
     </section>
@@ -1119,7 +1323,7 @@ ${HEADER}
       </div>
     </section>
 
-    <section class="section-tight">
+    ${relatedCitiesSection(c)}<section class="section-tight">
       <div class="wrap">
         <p class="eyebrow">More cities</p>
         <h2>Jumma / Jummah time in other cities</h2>
@@ -1273,9 +1477,14 @@ function localizedCityPage(c, locale) {
   const localPath = cityPath(c, locale);
   const url = absoluteUrl(localPath);
   const vars = cityVars(c, locale);
-  const title = fill(locale.cityTitle, vars);
+  // Translated titles all end with the brand; drop it when the title would be
+  // cut off in search results. Google shows the site name separately anyway.
+  const fullTitle = fill(locale.cityTitle, vars);
+  const title = fullTitle.length > 60 ? fullTitle.replace(/\s*\|\s*Jumma Time\s*$/, '') : fullTitle;
   const description = fill(locale.cityDesc, vars);
   const masjidListNode = cityMasjidItemListNode(c, url);
+  const verified = verifiedMasjids(c);
+  const placeLine = c.timezone && c.timezone !== 'local time' ? `${esc(vars.country)} &middot; ${esc(c.timezone)}` : esc(vars.country);
   const jsonldNodes = [
     imageNode(`${url}#primaryimage`),
     {
@@ -1287,7 +1496,10 @@ function localizedCityPage(c, locale) {
       about: title,
       isPartOf: { '@id': WEBSITE_ID },
       primaryImageOfPage: { '@id': `${url}#primaryimage` },
-      dateModified: fileDate('data/locales.json'),
+      dateModified: latestDate(
+        fileDate('data/locales.json'),
+        verified.length ? checkedDate(verified) : null
+      ),
       inLanguage: locale.code,
       breadcrumb: { '@id': `${url}#breadcrumb` },
       mainEntity: { '@id': `${url}#faq` },
@@ -1332,9 +1544,10 @@ ${localizedHeader(locale, 'near')}
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
-          <p class="eyebrow">${esc(vars.country)} &middot; ${esc(c.timezone)}</p>
+          <p class="eyebrow">${placeLine}</p>
           <h1>${esc(fill(locale.cityH1, vars))}</h1>
           <p class="hero__lead">${esc(fill(locale.cityLead, vars))}</p>
+          ${heroAnswerStrip(c, locale)}
           <div class="btn-row">
             ${playBadge(locale.code, `city-${locale.code}`)}
             <a class="btn btn--ghost" href="#masjids">${esc(locale.checkMasjids)}</a>
@@ -1391,7 +1604,7 @@ ${localizedHeader(locale, 'near')}
       <div class="wrap">
         <p class="eyebrow">${esc(locale.footerCities)}</p>
         <h2>${esc(locale.cityMoreTitle)}</h2>
-        <div class="city-grid" style="margin-top:1.2rem">${localizedCityGrid(locale)}</div>
+        <div class="city-grid" style="margin-top:1.2rem">${localizedCityGrid(locale, c)}</div>
       </div>
     </section>
   </main>
@@ -1445,6 +1658,37 @@ function topPageKeyForFile(fileName) {
   if (fileName === 'jumma-in-masjid.html') return 'masjid';
   if (fileName === 'for-masjids.html') return 'forMasjids';
   return null;
+}
+
+// The home page is the app shell, and it had no plain link to any guide or
+// city page, so crawlers could only find them through the sitemap. Add a row
+// of ordinary links to the footer. Hrefs are root-absolute because the page
+// sets <base href="/app/">. Cities with listed times come first.
+function addHomeGuideLinks(document, locale) {
+  const footer = document.querySelector('footer.foot');
+  if (!footer) return;
+  const withTimes = cities.filter((c) => verifiedMasjids(c).length > 0);
+  const featured = withTimes.concat(cities.filter((c) => !withTimes.includes(c))).slice(0, 8);
+  const links = [
+    [topPath('near', locale), locale.navNear],
+    [topPath('what', locale), locale.navWhat],
+    [topPath('travel', locale), locale.navTravel],
+    [topPath('forMasjids', locale), locale.navMasjids]
+  ].concat(featured.map((c) => [
+    cityPath(c, locale),
+    locale.code === 'en' ? `Jummah time in ${c.name}` : fill(locale.cityH1, cityVars(c, locale))
+  ]));
+  const nav = document.createElement('nav');
+  nav.className = 'foot__links foot__guides';
+  nav.setAttribute('aria-label', locale.cityGridTitle);
+  nav.setAttribute('style', 'display:flex;flex-wrap:wrap;justify-content:center;gap:0.35rem 0.9rem;max-width:60rem;margin:1rem auto 0;line-height:1.5');
+  links.forEach(([href, label]) => {
+    const a = document.createElement('a');
+    a.setAttribute('href', href);
+    a.textContent = label;
+    nav.appendChild(a);
+  });
+  footer.appendChild(nav);
 }
 
 function applicationHome(locale) {
@@ -1517,6 +1761,7 @@ function applicationHome(locale) {
     }
   });
   schema.textContent = jsonForScript(graph);
+  addHomeGuideLinks(document, locale);
   const html = dom.serialize().replace(/^[ \t]+(?=\r?$)/gm, '');
   dom.window.close();
   return html;
@@ -1549,6 +1794,7 @@ topPages.forEach((f) => {
     html = inject(html, 'FOOTERCITIES', footerCitiesHtml);
   }
   if (f !== 'index.html') html = injectGoogleAnalytics(html);
+  if (f !== 'index.html') html = injectFontLinks(html);
   const pageKey = topPageKeyForFile(f);
   if (pageKey) html = injectAlternateLinks(html, topAlternates(pageKey));
   console.log(`  ${writeIfChanged(p, html) ? 'updated' : 'unchanged'} ${f}`);
@@ -1611,13 +1857,30 @@ LOCALES.filter((locale) => locale.code !== 'en').forEach((locale) => {
   });
 });
 
+// lastmod has to mean "the page really changed" or search engines stop
+// trusting it. A page rewritten in this run gets today; an untouched page
+// keeps the date already in the sitemap.
+const previousLastmod = new Map();
+(() => {
+  const p = path.join(ROOT, 'sitemap.xml');
+  if (!fs.existsSync(p)) return;
+  const re = /<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/g;
+  const xml = fs.readFileSync(p, 'utf8');
+  let m;
+  while ((m = re.exec(xml))) previousLastmod.set(m[1], m[2]);
+})();
+function lastmodFor(u) {
+  if (changedFiles.has(u.file)) return TODAY;
+  return previousLastmod.get(u.loc) || fileDate(u.file);
+}
+
 const sitemap =
   '<?xml version="1.0" encoding="UTF-8"?>\n' +
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
   urls
     .map(
       (u) =>
-        `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${fileDate(u.file)}</lastmod>\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.pri}</priority>\n  </url>`
+        `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${lastmodFor(u)}</lastmod>\n    <changefreq>${u.freq}</changefreq>\n    <priority>${u.pri}</priority>\n  </url>`
     )
     .join('\n') +
   '\n</urlset>\n';

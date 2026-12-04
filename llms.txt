@@ -2,8 +2,8 @@
 
 > Jumma Time (jummatime.com) helps people — especially travelers — find the Friday
 > congregational prayer (Jumma / Jummah / Juma / Salat al-Jumu'ah) at the nearest masjid.
-> It is a content and discovery site that funnels users to the free Takbeer Time app, a
-> community-maintained directory of current masjid jamat and iqamah times. Free, no ads.
+> It pairs city guides with the free JummaTime app, which shows masjids near you with
+> community-posted Jummah and jamat times (data shared with Takbeer Time). Free, no ads.
 
 ## Key facts
 
@@ -11,10 +11,11 @@
 - Typical jamat time is between 12:30 PM and 2:00 PM, but the exact time is set by each
   individual masjid and shifts through the year as Dhuhr moves with the sun.
 - Because times vary by masjid, city, and season, the reliable way to find a current Jumma
-  time is the community-maintained Takbeer Time app, where local timekeepers post and update times.
+  time is the community-maintained JummaTime app, where local timekeepers post and update times.
 - Spelling variants: Jumma, Jummah, Juma, Jum'ah, Jumu'ah, Jumaat. Arabic: Salat al-Jumu'ah.
-- The Takbeer Time Android app: https://play.google.com/store/apps/details?id=com.takbeertime.android
-- The Takbeer Time web app: https://takbeertime.com/
+- The JummaTime Android app: https://play.google.com/store/apps/details?id=com.jummatime.android
+- The JummaTime web app: https://jummatime.com/app/
+- City pages with listed times state each masjid, its Jummah time(s), and the date last checked.
 
 ## Pages
 
