@@ -304,8 +304,20 @@ window.JAMAT_TIMETABLE_CAPTURE = (() => {
    * ImageData-shaped, or null when the user cancels. Rejects with an
    * Error carrying .code = 'denied' | 'unavailable' when the camera cannot
    * be opened — the caller should fall back to the file input.
+   *
+   * A second call while one capture is still open (or waiting on
+   * getUserMedia) gets the same promise, so it cannot start a second
+   * stream and overlay that the first one's close() would never release.
    */
-  async function open() {
+  let pendingOpen = null;
+  function open() {
+    if (!pendingOpen) {
+      pendingOpen = openCapture().finally(() => { pendingOpen = null; });
+    }
+    return pendingOpen;
+  }
+
+  async function openCapture() {
     if (!isSupported()) {
       const err = new Error('Camera capture unsupported');
       err.code = 'unavailable';

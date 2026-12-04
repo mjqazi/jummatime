@@ -103,10 +103,17 @@ const reminders = (() => {
     return prefs;
   }
 
+  /** True once any reminder preferences exist on this device. */
+  function hasSavedPrefs() {
+    try { return localStorage.getItem(STORAGE_KEY) != null; } catch { return false; }
+  }
+
   /** Toggle one prayer on/off. Preserves the minutes value. */
   function setPrayerEnabled(prayer, enabled) {
     const prefs = getPrefs();
     prefs.prayerEnabled[prayer] = !!enabled;
+    // Turning a prayer on with no minutes would look armed but never ring.
+    if (enabled && !(prefs.perPrayer[prayer] > 0)) prefs.perPrayer[prayer] = 10;
     prefs.enabled = PRAYER_KEYS.some(k => prefs.prayerEnabled[k] && prefs.perPrayer[k] > 0);
     savePrefs(prefs);
     return prefs;
@@ -285,7 +292,7 @@ const reminders = (() => {
   return {
     PRAYER_KEYS,
     getPrefs, savePrefs, setPrayerOffset, setPrayerEnabled,
-    hydrateFromServer,
+    hasSavedPrefs, hydrateFromServer,
     ensurePermission, playChime,
     schedule, cancel,
     isPermitted: () => {

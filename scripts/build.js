@@ -474,6 +474,12 @@ function cityMasjidItemListNode(c, url) {
   };
 }
 
+// JSON for a <script> block: escaping "<" stops a value containing "</script>"
+// from closing the tag early.
+function jsonForScript(value) {
+  return JSON.stringify(value, null, 2).replace(/</g, '\\u003c');
+}
+
 function jsonld(nodes) {
   return {
     '@context': 'https://schema.org',
@@ -769,7 +775,7 @@ ${alternateLinks}
   <script src="/js/jummatime.js" defer></script>
 ${googleAnalyticsTag()}
   <script type="application/ld+json">
-${JSON.stringify(opts.jsonld, null, 2)}
+${jsonForScript(opts.jsonld)}
   </script>
 </head>`;
 }
@@ -1510,7 +1516,7 @@ function applicationHome(locale) {
       node.name = document.title;
     }
   });
-  schema.textContent = JSON.stringify(graph, null, 2);
+  schema.textContent = jsonForScript(graph);
   const html = dom.serialize().replace(/^[ \t]+(?=\r?$)/gm, '');
   dom.window.close();
   return html;

@@ -22,6 +22,7 @@ const API = 'https://takbeertime.com/api';
 const PER_CITY = 8;            // max masjids shown per city page
 const SCHEDULE_PAGE_CAP = 250; // safety cap on schedule pages (100/page)
 const CONCURRENCY = 5;
+const MIN_KEEP_RATIO = 0.8;    // refuse to write if fewer cities than this share of the existing file's target cities
 const TODAY = new Date().toISOString().slice(0, 10);
 
 function slugify(s) {
@@ -113,12 +114,9 @@ async function cityMosques(cityName) {
   const seen = new Map();
   for (const v of variants) {
     for (let page = 1; page <= 3; page++) {
-      let d;
-      try {
-        d = await getJSON(`${API}/mosques?city=${encodeURIComponent(v)}&limit=100&page=${page}`);
-      } catch (e) {
-        break;
-      }
+      // A failure propagates so the caller keeps this city's existing entry
+      // instead of writing a partial or empty one.
+      const d = await getJSON(`${API}/mosques?city=${encodeURIComponent(v)}&limit=100&page=${page}`);
       const rows = (d && d.data) || [];
       for (const m of rows) if (!seen.has(m.id)) seen.set(m.id, m);
       if (!d.pagination || !d.pagination.hasMore) break;
@@ -148,6 +146,15 @@ async function main() {
   });
   console.log(`Targets: ${targets.length} cities`);
 
+  const outPath = path.join(ROOT, 'data', 'city-masjid-times.json');
+  const existing = fs.existsSync(outPath)
+    ? JSON.parse(fs.readFileSync(outPath, 'utf8'))
+    : {};
+  // Count only cities still in the target list, so dropping a city from the
+  // inventory does not make every later run fail the retention check.
+  const targetSlugs = new Set(targets.map((t) => t.slug));
+  const existingCount = Object.keys(existing).filter((k) => targetSlugs.has(k)).length;
+
   console.log('Crawling Takbeer Time schedules...');
   const scheduleByMosque = await crawlSchedules();
 
@@ -155,11 +162,19 @@ async function main() {
   const result = {};
   let withData = 0;
   let totalMasjids = 0;
+  const failed = [];
 
   await pool(
     targets,
     async (city) => {
-      const mosques = await cityMosques(city.name);
+      let mosques;
+      try {
+        mosques = await cityMosques(city.name);
+      } catch (e) {
+        failed.push({ slug: city.slug, error: e.message });
+        if (existing[city.slug]) result[city.slug] = existing[city.slug];
+        return;
+      }
       const joined = [];
       for (const m of mosques) {
         const sched = scheduleByMosque.get(m.id);
@@ -197,14 +212,30 @@ async function main() {
     CONCURRENCY
   );
 
-  const outPath = path.join(ROOT, 'data', 'city-masjid-times.json');
   const ordered = {};
   Object.keys(result).sort().forEach((k) => (ordered[k] = result[k]));
+  const newCount = Object.keys(ordered).length;
+  if (failed.length) {
+    console.error(`${failed.length} city request(s) failed; kept their existing entries:`);
+    failed.forEach((f) => console.error(`  ${f.slug}: ${f.error}`));
+  }
+  if (newCount === 0) {
+    console.error('Refusing to write data/city-masjid-times.json: the new result is empty.');
+    process.exit(1);
+  }
+  if (existingCount && newCount < existingCount * MIN_KEEP_RATIO) {
+    console.error(
+      `Refusing to write data/city-masjid-times.json: only ${newCount} cities, ` +
+        `fewer than ${Math.round(MIN_KEEP_RATIO * 100)}% of the ${existingCount} target cities in the existing file.`
+    );
+    process.exit(1);
+  }
   fs.writeFileSync(outPath, JSON.stringify(ordered, null, 2) + '\n');
   console.log(
     `Done. ${withData}/${targets.length} cities have real Jummah times ` +
       `(${totalMasjids} masjids total). Wrote data/city-masjid-times.json`
   );
+  if (failed.length) process.exit(1);
 }
 
 main().catch((e) => {

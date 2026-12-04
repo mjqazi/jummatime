@@ -91,6 +91,7 @@ window.i18n = (() => {
     'card.closedVoting': 'Keeper voting stays open in case the community needs to correct this.',
     'card.makeDefault': 'Set as default',
     'card.isDefault': '✓ Default',
+    'card.verified': 'Verified',
     'toast.sessionExpired': 'Your session expired. Please sign in again.',
     'next.refresh': 'Refresh times',
     'next.refreshAria': 'Pull the latest jamat times from the server',
@@ -174,6 +175,7 @@ window.i18n = (() => {
     'reminders.line1Html': 'Ring me before each jamat. Set <strong>0</strong> to skip a prayer.',
     'reminders.fridayHintHtml': '<em>Jummah replaces Dhuhr on Fridays — set both, the right one fires for the day.</em>',
     'reminders.minBefore': 'min before',
+    'reminders.pickDefaultFirst': 'Choose your default masjid first (open a masjid and tap “Set as default”), then turn reminders on.',
     'reminders.minBeforeFri': 'min before · Fri only',
     'reminders.save': 'Save',
     'reminders.test': 'Test ring',
@@ -466,6 +468,10 @@ window.i18n = (() => {
     'footer.sadqaJariaHtml': '<strong>This is sadqa jaria.</strong> <a href="https://takbeertime.com/api-docs.html" target="_blank" rel="noopener">The API</a> is open — call it from your own app, your masjid\'s website, anywhere a jamat time is needed. One shared database, kept by volunteer timekeepers — please use the API rather than copy the data, so their work reaches everyone. There\'s an angel out there counting every API hit. Not us.',
     'footer.colophon': 'Built for the ummah · Open source',
     'footer.apiDocs': 'API for developers',
+    'footer.privacy': 'Privacy',
+    'footer.terms': 'Terms',
+    'footer.deleteAccount': 'Delete account',
+    'tools.daily': 'Daily prayer calculator',
 
     'toast.signedIn': 'Welcome, {name}',
     'toast.signedOut': 'Signed out',
@@ -493,7 +499,12 @@ window.i18n = (() => {
     if (!jummaCopy) {
       jummaCopy = fetch('/app/data/jumma-copy.json?v=1')
         .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-        .catch(error => { console.warn('Could not load Jummah translations', error); return {}; });
+        .catch(error => {
+          console.warn('Could not load Jummah translations', error);
+          // Forget the failure so a later load() (e.g. a language switch) retries.
+          jummaCopy = undefined;
+          return {};
+        });
     }
     return jummaCopy;
   }

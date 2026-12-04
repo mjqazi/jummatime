@@ -15,6 +15,25 @@ const sun = (() => {
   const D2R = Math.PI / 180;
   const R2D = 180 / Math.PI;
 
+  // 0h UT of the UTC day whose solar noon at `lng` falls on the *local*
+  // calendar date of `date`. Starting from the local date fixes mornings
+  // east of Greenwich (an hour off on DST-change days); the shift handles
+  // zones whose civil date runs a day ahead of or behind their longitude
+  // (Chatham, Kiritimati, Apia). Noon is approximated without the equation
+  // of time (under 17 min), which cannot move it across a local midnight.
+  function dayAnchor(date, lng) {
+    const y = date.getFullYear(), mo = date.getMonth(), d = date.getDate();
+    const wanted = Date.UTC(y, mo, d);
+    let anchor = wanted;
+    for (let i = 0; i < 2; i++) {
+      const noon = new Date(anchor + (720 - 4 * lng) * 60_000);
+      const noonDay = Date.UTC(noon.getFullYear(), noon.getMonth(), noon.getDate());
+      if (noonDay === wanted) break;
+      anchor += noonDay < wanted ? 86_400_000 : -86_400_000;
+    }
+    return new Date(anchor);
+  }
+
   /**
    * Returns the sunset Date object for the given coords on the given
    * date (or today). Returns null at extreme latitudes during polar
@@ -24,9 +43,8 @@ const sun = (() => {
     if (lat == null || lng == null) return null;
     const date = dateOverride || new Date();
 
-    // Julian date for 0h UT of the date
-    const localMidnight = new Date(date);
-    localMidnight.setUTCHours(0, 0, 0, 0);
+    // Julian date for 0h UT of the day that is the local date at this longitude.
+    const localMidnight = dayAnchor(date, lng);
     const jd = (localMidnight.getTime() / 86400000) + 2440587.5;
     const jc = (jd - 2451545) / 36525;
 
@@ -125,9 +143,8 @@ const sun = (() => {
 
   // Internal: compute solar declination + equation of time for a given Date.
   // Returns {decl, eqOfTime, jd}. Reuses the same NOAA pipeline as sunsetForCoords.
-  function solarParams(date) {
-    const localMidnight = new Date(date);
-    localMidnight.setUTCHours(0, 0, 0, 0);
+  function solarParams(date, lng) {
+    const localMidnight = dayAnchor(date, lng);
     const jd = (localMidnight.getTime() / 86400000) + 2440587.5;
     const jc = (jd - 2451545) / 36525;
 
@@ -184,7 +201,7 @@ const sun = (() => {
     if (lat == null || lng == null) return null;
     const params = FIQH[fiqhKey] || FIQH.shafi;
     const date = dateOverride || new Date();
-    const { decl, eqOfTime, localMidnight } = solarParams(date);
+    const { decl, eqOfTime, localMidnight } = solarParams(date, lng);
 
     // Solar noon in minutes UTC (Dhuhr is solar noon).
     const solarNoonMin = 720 - 4 * lng - eqOfTime;
@@ -242,8 +259,9 @@ const sun = (() => {
 
     // Isha: angle method, OR Umm al-Qura's "90 min after Maghrib".
     let ishaDate;
-    if (params.ishaMinAfterMaghrib && maghribDate) {
-      ishaDate = new Date(maghribDate.getTime() + params.ishaMinAfterMaghrib * 60_000);
+    if (params.ishaMinAfterMaghrib) {
+      // No sunset (polar day) means no Maghrib to count from.
+      ishaDate = maghribDate ? new Date(maghribDate.getTime() + params.ishaMinAfterMaghrib * 60_000) : null;
     } else {
       const haIsha = hourAngleForAngle(params.ishaAngle, lat, decl);
       ishaDate = haIsha == null ? null : (() => {

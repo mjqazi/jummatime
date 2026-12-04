@@ -4,7 +4,9 @@
   'use strict';
 
   var WEB_APP = '/app/';
-  var PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.takbeertime.android';
+  // Must match the key app/js/app.js reads; keeps coordinates out of the URL
+  // and so out of analytics page views.
+  var START_LOCATION_KEY = 'jt.startLocation';
 
   /* ---- Next Jummah countdown ---- */
   function nextFriday() {
@@ -79,7 +81,13 @@
         function (pos) {
           var lat = pos.coords.latitude.toFixed(5);
           var lng = pos.coords.longitude.toFixed(5);
-          go(WEB_APP + '?lat=' + lat + '&lng=' + lng + '&utm_source=jummatime&utm_medium=widget');
+          try {
+            sessionStorage.setItem(START_LOCATION_KEY, JSON.stringify({ lat: lat, lng: lng }));
+          } catch (e) {
+            go(WEB_APP + '?lat=' + lat + '&lng=' + lng + '&utm_source=jummatime&utm_medium=widget');
+            return;
+          }
+          go(WEB_APP + '?utm_source=jummatime&utm_medium=widget');
         },
         function () {
           if (status) status.textContent = widget.getAttribute('data-jw-status-location-off') || 'Location off — opening the masjid finder anyway.';
@@ -96,11 +104,17 @@
       renderCountdown(widgets[i]);
       wireGeo(widgets[i]);
     }
-    // Tag every Play Store link with attribution.
+    // Tag every Play Store link with attribution, keeping the page's own href.
     var links = document.querySelectorAll('a[data-play]');
     for (var j = 0; j < links.length; j++) {
+      var href = links[j].getAttribute('href') || '';
+      if (!href || /[?&]utm_source=/.test(href)) continue;
       var src = links[j].getAttribute('data-play') || 'cta';
-      links[j].setAttribute('href', PLAY_STORE + '&utm_source=jummatime&utm_medium=' + src);
+      var hashAt = href.indexOf('#');
+      var base = hashAt < 0 ? href : href.slice(0, hashAt);
+      var hash = hashAt < 0 ? '' : href.slice(hashAt);
+      var sep = base.indexOf('?') < 0 ? '?' : (/[?&]$/.test(base) ? '' : '&');
+      links[j].setAttribute('href', base + sep + 'utm_source=jummatime&utm_medium=' + encodeURIComponent(src) + hash);
     }
   }
 

@@ -274,8 +274,9 @@
     const isInbox = hash === 'inbox';
     const isQaza = hash === 'qaza';
 
-    // Map
-    if (isMap && mapview.getAttribute('aria-hidden') !== 'false') {
+    // Map. Skipped when Leaflet failed to load so a #mosque/ link still
+    // reaches the drawer below.
+    if (isMap && window.L && mapview.getAttribute('aria-hidden') !== 'false') {
       openMapInternal(view.lastUserPos);
     } else if (!isMap && mapview.getAttribute('aria-hidden') === 'false') {
       closeMapInternal();
@@ -495,8 +496,11 @@
       if (!text.includes(websiteUrl)) messageParts.push(websiteUrl);
       const message = messageParts.join('\n');
       const target = `https://wa.me/?text=${encodeURIComponent(message)}`;
-      const opened = window.open(target, '_blank', 'noopener,noreferrer');
-      if (!opened) window.location.href = target;
+      // A 'noopener' feature string makes window.open return null even on
+      // success, so detach the opener by hand and fall back only on a real block.
+      const opened = window.open(target, '_blank');
+      if (opened) opened.opener = null;
+      else window.location.href = target;
     });
   }
 
@@ -993,6 +997,8 @@
       // Hide automated-test fixtures (e.g. "E2E Test Masjid …") that
       // leak from the test DB into the user-visible list.
       view.nearby = (res.data || []).filter(m => !R.isTestFixture(m));
+      directoryListGeneration.nearby++;
+      panLoadedNearbyIds.clear();
       renderActivePanel();
       hydrateDirectoryTimings(view.nearby);
     } catch (err) {
@@ -1058,9 +1064,30 @@
 
   // ─── Hero ───
   function scheduleDefaultMosqueReminders() {
+    if (!window.reminders) return [];
     const m = view.defaultMosqueObj;
-    const timings = m ? R.timingsFromMosque(m) : null;
-    if (!timings || !window.reminders) return [];
+    const chosenId = effectiveDefaultMosqueId();
+    // Only ring for a masjid the user chose, and never for a closed one.
+    // Cancel only when that is known: a signed-in user's server-side default
+    // is unknown until the profile loads, and a chosen default may not be
+    // hydrated yet (resume, offline); alarms already set are kept meanwhile.
+    if (!chosenId) {
+      const profileUnresolved = !!getEmail() && !view.me;
+      if (!profileUnresolved) window.reminders.cancel();
+      refreshReminderUi();
+      return [];
+    }
+    if (!m || String(m.id) !== String(chosenId)) {
+      refreshReminderUi();
+      return [];
+    }
+    if (m.status === 'closed') {
+      window.reminders.cancel();
+      refreshReminderUi();
+      return [];
+    }
+    const timings = R.timingsFromMosque(m);
+    if (!timings) return [];
     const scheduled = window.reminders.schedule(timings, m?.name || 'your masjid');
     refreshReminderUi();
     return scheduled || [];
@@ -1258,9 +1285,14 @@
   }
 
   // ─── Qaza namaz ────────────────────────────────────────────────
+  // True once the user edits the date during the current open of the drawer;
+  // otherwise each open resets it to today (the app may stay open overnight).
+  let qazaDateTouched = false;
+
   function wireQaza() {
     if (!qazaDrawer || !qazaEls.pill) return;
     qazaEls.date.value = localDateInputValue(new Date());
+    qazaEls.date.addEventListener('input', () => { qazaDateTouched = true; });
     renderQazaPrayerButtons();
     qazaEls.pill.addEventListener('click', openQaza);
     qazaEls.todayBtn?.addEventListener('click', () => {
@@ -1289,6 +1321,7 @@
 
   function openQazaInternal() {
     if (!qazaDrawer) return;
+    if (qazaEls.date && !qazaDateTouched) qazaEls.date.value = localDateInputValue(new Date());
     renderQazaDrawer();
     refreshQazaFromServer();
     qazaDrawer.setAttribute('aria-hidden', 'false');
@@ -1303,6 +1336,7 @@
 
   function closeQazaInternal() {
     if (!qazaDrawer) return;
+    qazaDateTouched = false;
     qazaDrawer.setAttribute('aria-hidden', 'true');
     qazaEls.pill?.setAttribute('aria-expanded', 'false');
   }
@@ -2237,7 +2271,10 @@
     m.setAttribute('aria-hidden', 'false');
   }
 
+  // In-flight guard so a double tap on Send doesn't create two suggestions.
+  let sendSuggestionInFlight = false;
   async function sendSuggestion() {
+    if (sendSuggestionInFlight) return;
     if (!requireSignIn('suggest a timing update', () => sendSuggestion())) return;
     const m = document.getElementById('suggest-modal');
     const keeper = suggestState.composeTarget;
@@ -2256,6 +2293,7 @@
     if (!Object.values(timings).some(v => v !== undefined && v !== '')) {
       return toast(window.i18n.t('toast.atLeastOne'));
     }
+    sendSuggestionInFlight = true;
     try {
       await api.createSuggestion({
         toUserId: keeper.submitterId,
@@ -2268,6 +2306,8 @@
       toast(window.i18n.t('suggest.toastSent', { name: R.prettifyPersonName(keeper.submitterName) || '' }));
     } catch (err) {
       toast(window.i18n.t('suggest.toastFail', { err: err.message }));
+    } finally {
+      sendSuggestionInFlight = false;
     }
   }
 
@@ -2281,7 +2321,9 @@
     if (!lineEl) return;
     const prefs = window.reminders?.getPrefs?.();
     const m = view.defaultMosqueObj;
-    const timings = m ? R.timingsFromMosque(m) : null;
+    // Same rule as scheduleDefaultMosqueReminders: nothing rings otherwise.
+    const timings = m && String(m.id) === String(effectiveDefaultMosqueId()) && m.status !== 'closed'
+      ? R.timingsFromMosque(m) : null;
     if (!prefs?.enabled || !timings) {
       lineEl.hidden = true;
       lineEl.style.display = 'none';
@@ -2343,6 +2385,14 @@
     lineEl.style.display = 'block';
   }
 
+  // Reminders ring only for a chosen default masjid; the hero may be showing
+  // a fallback. Returns true (after telling the user) when none is chosen.
+  function remindersNeedChosenDefault() {
+    if (userPickedDefault()) return false;
+    toast(window.i18n?.t('reminders.pickDefaultFirst') ?? 'Choose a default masjid first, then turn reminders on.');
+    return true;
+  }
+
   function wireReminders() {
     const bell = document.getElementById('next-bell');
     const panel = document.getElementById('reminder-panel');
@@ -2366,7 +2416,9 @@
       if (isOpening) {
         const prefs = window.reminders.getPrefs();
         const noneArmed = !Object.values(prefs.prayerEnabled || {}).some(Boolean);
-        if (noneArmed) {
+        // Only a first-time default: after "Turn all off" nothing is armed
+        // either, and that choice must stick.
+        if (noneArmed && !window.reminders.hasSavedPrefs() && !remindersNeedChosenDefault()) {
           const ok = await window.reminders.ensurePermission();
           if (ok) {
             const defaults = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null, jummah: 10 };
@@ -2378,9 +2430,7 @@
             }
             prefs.enabled = true;
             window.reminders.savePrefs(prefs);
-            const m = view.defaultMosqueObj;
-            const timings = m ? R.timingsFromMosque(m) : null;
-            window.reminders.schedule(timings, m?.name || 'your masjid');
+            scheduleDefaultMosqueReminders();
             hydratePrayerInputs();
             updateNextReminderLine();
             refreshReminderUi();
@@ -2398,6 +2448,7 @@
         window.reminders.savePrefs(prefs);
         window.reminders.cancel();
       } else {
+        if (remindersNeedChosenDefault()) return;
         // Turning on: needs notification permission. If no per-prayer offsets
         // are set yet, default to 10 min before Jummah.
         const ok = await window.reminders.ensurePermission();
@@ -2412,9 +2463,7 @@
         }
         prefs.enabled = true;
         window.reminders.savePrefs(prefs);
-        const m = view.defaultMosqueObj;
-        const timings = m ? R.timingsFromMosque(m) : null;
-        const scheduled = window.reminders.schedule(timings, m?.name || 'your masjid');
+        const scheduled = scheduleDefaultMosqueReminders();
         toast(scheduled.length
           ? `Reminders on — ${scheduled.length} queued for today`
           : 'Reminders on — they activate at the next prayer');
@@ -2461,6 +2510,10 @@
         if (minutes != null && String(minutes) !== input.value) input.value = String(minutes);
 
         if (minutes != null) {
+          if (remindersNeedChosenDefault()) {
+            hydratePrayerInputs();
+            return;
+          }
           const prefs = window.reminders.getPrefs();
           if (!prefs.prayerEnabled[prayer]) {
             const ok = await window.reminders.ensurePermission();
@@ -2492,6 +2545,7 @@
         const isOn = toggle.getAttribute('aria-checked') === 'true';
 
         if (!isOn) {
+          if (remindersNeedChosenDefault()) return;
           const ok = await window.reminders.ensurePermission();
           if (!ok) {
             toast('Notification permission needed for reminders');
@@ -2508,6 +2562,7 @@
     });
 
     document.getElementById('reminder-save')?.addEventListener('click', async () => {
+      if (remindersNeedChosenDefault()) return;
       const ok = await window.reminders.ensurePermission();
       if (!ok) {
         setReminderStatus('Browser blocked notifications. Enable them in site settings.');
@@ -2518,9 +2573,7 @@
       prefs.enabled = Object.keys(prefs.perPrayer || {}).some(k =>
         prefs.prayerEnabled?.[k] && typeof prefs.perPrayer[k] === 'number' && prefs.perPrayer[k] > 0);
       window.reminders.savePrefs(prefs);
-      const m = view.defaultMosqueObj;
-      const timings = m ? R.timingsFromMosque(m) : null;
-      const scheduled = window.reminders.schedule(timings, m?.name || 'your masjid');
+      const scheduled = scheduleDefaultMosqueReminders();
       setReminderStatus(scheduled.length
         ? `${scheduled.length} reminder${scheduled.length === 1 ? '' : 's'} queued for the coming days.`
         : 'No future jamat times match your current reminder settings.');
@@ -2943,7 +2996,8 @@
     const enabled = prefs.prayerEnabled || {};
     const per = prefs.perPrayer || {};
     const activeCount = Object.keys(per).filter(k => enabled[k] && typeof per[k] === 'number' && per[k] > 0).length;
-    const on = !!(prefs.enabled && activeCount > 0);
+    // Nothing is scheduled for a fallback masjid, so don't show it as armed.
+    const on = !!(prefs.enabled && activeCount > 0) && userPickedDefault();
     bell.setAttribute('aria-pressed', on ? 'true' : 'false');
     flip?.setAttribute('aria-checked', on ? 'true' : 'false');
     // Badge shows the count of armed prayers when the bell is active. Hidden
@@ -3027,16 +3081,34 @@
     renderActivePanel();
   }
 
+  // Bumped only where a list is replaced by a new search/locate result.
+  // replaceMosqueEverywhere also reassigns these arrays (same entries), so
+  // array identity can't tell a stale list from a current one.
+  const directoryListGeneration = { nearby: 0, searchResults: 0 };
+  // Ids of view.nearby entries appended by a map pan (loadMosquesForCurrentBounds),
+  // the only ones the map may prune. Kept outside the mosque objects so the
+  // mark never reaches the mosque cache or API payloads.
+  const panLoadedNearbyIds = new Set();
+
   async function hydrateDirectoryTimings(list) {
+    const key = list === view.searchResults ? 'searchResults' : (list === view.nearby ? 'nearby' : null);
+    if (!key) return;
+    const generation = directoryListGeneration[key];
+    const isCurrent = () => directoryListGeneration[key] === generation;
     let index = 0;
     const worker = async () => {
-      while (index < list.length && [view.nearby, view.favorites, view.searchResults].includes(list)) {
+      while (index < list.length && isCurrent()) {
         const m = list[index++];
         if (m.timingDetailsLoaded !== false) continue;
         try {
           const fresh = await api.getMosque(m.id);
+          if (!isCurrent()) return;
           Object.assign(m, fresh, { distanceKm: m.distanceKm });
-          if ([view.nearby, view.favorites, view.searchResults].includes(list)) renderActivePanel();
+          // The live list may hold a copy of this entry made by replaceMosqueEverywhere.
+          const live = view[key];
+          const i = Array.isArray(live) ? live.findIndex(x => x.id === m.id) : -1;
+          if (i >= 0 && live[i] !== m) live[i] = { ...live[i], ...fresh, distanceKm: live[i].distanceKm };
+          renderActivePanel();
         } catch { /* Keep the open-details action when a detail request fails. */ }
       }
     };
@@ -3054,6 +3126,7 @@
       const requestRevision = ++revision;
       view.filter = q;
       view.searchResults = null;
+      directoryListGeneration.searchResults++;
       renderActivePanel();
       if (!q || view.activeTab === 'favorites') return;
       timer = setTimeout(async () => {
@@ -3061,6 +3134,7 @@
           const res = await api.listMosques({ search: q, limit: 20 });
           if (requestRevision !== revision) return;
           view.searchResults = (res.data || []).filter(m => !R.isTestFixture(m));
+          directoryListGeneration.searchResults++;
           renderActivePanel();
           hydrateDirectoryTimings(view.searchResults);
         } catch (err) {
@@ -3070,6 +3144,37 @@
     });
   }
 
+  // Set by js/jummatime.js so the visitor's coordinates never appear in the URL.
+  const START_LOCATION_KEY = 'jt.startLocation';
+
+  function takeStartLocation(params) {
+    let stored = null;
+    try {
+      const raw = sessionStorage.getItem(START_LOCATION_KEY);
+      if (raw) {
+        sessionStorage.removeItem(START_LOCATION_KEY);
+        stored = JSON.parse(raw);
+      }
+    } catch (_) { stored = null; }
+    const fromUrl = params.has('lat') || params.has('lng');
+    if (fromUrl) {
+      const clean = new URLSearchParams(params);
+      clean.delete('lat');
+      clean.delete('lng');
+      const qs = clean.toString();
+      history.replaceState(history.state, '', location.pathname + (qs ? `?${qs}` : '') + location.hash);
+    }
+    // Coordinates in the link are the explicit request; a leftover stored
+    // value from an earlier, abandoned launch must not override them.
+    if (params.get('lat')?.trim() && params.get('lng')?.trim()) {
+      return { lat: params.get('lat'), lng: params.get('lng') };
+    }
+    if (stored && String(stored.lat ?? '').trim() && String(stored.lng ?? '').trim()) {
+      return { lat: String(stored.lat), lng: String(stored.lng) };
+    }
+    return null;
+  }
+
   async function applyDiscoveryParams() {
     const params = new URLSearchParams(location.search);
     const query = (params.get('q') || params.get('city') || '').trim().slice(0, 200);
@@ -3077,13 +3182,16 @@
       $('#search').value = query;
       $('#search').dispatchEvent(new Event('input', { bubbles: true }));
     }
-    if (!params.get('lat')?.trim() || !params.get('lng')?.trim()) return;
-    const lat = Number(params.get('lat'));
-    const lng = Number(params.get('lng'));
+    const start = takeStartLocation(params);
+    if (!start) return;
+    const lat = Number(start.lat);
+    const lng = Number(start.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
     try {
       const mosques = await api.getNearbyMosques(lat, lng, 25);
       view.nearby = mosques.filter(m => !R.isTestFixture(m));
+      directoryListGeneration.nearby++;
+      panLoadedNearbyIds.clear();
       renderActivePanel();
       await openMap({ lat, lng });
     } catch (err) {
@@ -3278,6 +3386,8 @@
             }
             // Drop e2e test fixtures that share the same DB.
             view.nearby = mosques.filter(m => !R.isTestFixture(m));
+            directoryListGeneration.nearby++;
+            panLoadedNearbyIds.clear();
             switchTab('nearby');
             populateMap({ lat, lng });
             populateMapList();
@@ -3606,8 +3716,15 @@
     setTimeout(() => view.map?.invalidateSize(), 320);
   }
   function closeMap() {
-    if (location.hash === '#map') history.back();
-    else closeMapInternal();
+    if (location.hash === '#map') {
+      // Only step back over an entry we pushed; a direct #map link has none.
+      if (history.state?.overlay === 'map') { history.back(); return; }
+      history.replaceState({ overlay: '' }, '', location.pathname + location.search);
+      closeMapInternal();
+      applyHashState(); // also closes a drawer left open
+      return;
+    }
+    closeMapInternal();
   }
   function closeMapInternal() { mapview.setAttribute('aria-hidden', 'true'); }
 
@@ -3722,12 +3839,20 @@
 
     if (newOnes.length > 0) {
       view.nearby = [...view.nearby, ...newOnes];
-      newOnes.forEach(addMosqueMarker);
+      newOnes.forEach(m => panLoadedNearbyIds.add(m.id));
     }
+    // Markers are pruned on pan while list entries are not, so (re)add a pin
+    // for every listed masjid inside the kept area that has none.
+    const keepBounds = view.map.getBounds().pad(0.75);
+    const markedIds = new Set(view.mosqueMarkers.map(marker => marker._jamatMosqueId));
+    view.nearby.forEach(m => {
+      if (markedIds.has(m.id)) return;
+      const pos = latLngFromMosque(m);
+      if (pos && keepBounds.contains([pos.lat, pos.lng])) addMosqueMarker(m);
+    });
     // Bound memory: a long panning session would otherwise accumulate markers
-    // (DOM nodes + tooltip/popup listeners) and an ever-growing nearby list,
-    // since this path only ever appended. Drop everything that has panned well
-    // out of view. Only runs on map move/zoom, so the list view is untouched.
+    // (DOM nodes + tooltip/popup listeners). Drop markers that have panned
+    // well out of view; the nearby list itself is left as the user saw it.
     pruneNearbyToViewport();
     populateMapList();
     if (newOnes.length > 0) {
@@ -3735,8 +3860,8 @@
     }
   }
 
-  // Remove markers + nearby entries outside an expanded viewport so the map
-  // and the nearby list stay bounded while panning. Keeps a generous buffer
+  // Remove markers outside an expanded viewport so the map stays bounded
+  // while panning. Keeps a generous buffer
   // (no pop-in on small nudges) and always preserves the default/selected
   // masjid wherever they sit. Tooltips/popups/handlers are unbound before the
   // layer is removed so Leaflet doesn't retain them.
@@ -3763,13 +3888,15 @@
     }
     view.mosqueMarkers = keptMarkers;
 
-    // Mirror the prune into the data list so populateMap()/the list view don't
-    // re-inflate the set we just dropped.
+    // Drop list entries a pan added once they are well out of view, so the
+    // list stays bounded. Locate, search and initial entries are never dropped.
+    if (!panLoadedNearbyIds.size) return;
     view.nearby = view.nearby.filter((m) => {
-      if (protectedIds.has(m.id)) return true;
+      if (!panLoadedNearbyIds.has(m.id) || protectedIds.has(m.id)) return true;
       const pos = latLngFromMosque(m);
-      if (!pos) return true; // keep unplaceable entries rather than silently drop
-      return keepBounds.contains([pos.lat, pos.lng]);
+      if (!pos || keepBounds.contains([pos.lat, pos.lng])) return true;
+      panLoadedNearbyIds.delete(m.id);
+      return false;
     });
   }
 
@@ -3889,8 +4016,10 @@
       } catch {}
     }
 
-    const opened = window.open(target.webUrl, '_blank', 'noopener,noreferrer');
-    if (!opened) window.location.href = target.webUrl;
+    // See the share button: 'noopener' would make this return null even on success.
+    const opened = window.open(target.webUrl, '_blank');
+    if (opened) opened.opener = null;
+    else window.location.href = target.webUrl;
   }
 
   function populateMap(userPos) {
@@ -4391,6 +4520,7 @@
   }
 
   function paintDrawer(m) {
+    m = withKnownDistance(m);
     view.selected = m;
     closeKeeperScreen();
     const isClosed = m.status === 'closed';
@@ -4630,10 +4760,12 @@
     }
 
     const saveBtn = drawerEls.editConfirm;
+    // Merge with this masjid, not whatever view.selected is once the save lands.
+    const target = { ...view.selected };
     try {
       if (saveBtn) saveBtn.disabled = true;
-      const updated = await api.updateMosque(view.selected.id, payload);
-      replaceMosqueEverywhere({ ...view.selected, ...updated });
+      const updated = await api.updateMosque(target.id, payload);
+      replaceMosqueEverywhere({ ...target, ...updated });
       drawerEls.editForm.hidden = true;
       toast(`Updated ${updated.name}`);
     } catch (err) {
@@ -4674,20 +4806,22 @@
     }
 
     const btn = isClosing ? drawerEls.closeBtn : drawerEls.reactivateBtn;
+    // Merge with this masjid, not whatever view.selected is once the request lands.
+    const target = { ...view.selected };
     try {
       if (btn) btn.disabled = true;
-      const statusResult = await api.setMosqueStatus(view.selected.id, status);
+      const statusResult = await api.setMosqueStatus(target.id, status);
       let updated = statusResult;
       try {
         updated = {
-          ...(await api.getMosque(view.selected.id)),
+          ...(await api.getMosque(target.id)),
           replacementKeeperName: statusResult.replacementKeeperName,
         };
       } catch {
         // The status change already succeeded; keep the partial response
         // rather than leaving the drawer stale.
       }
-      replaceMosqueEverywhere({ ...view.selected, ...updated });
+      replaceMosqueEverywhere({ ...target, ...updated });
       const replacement = statusResult.replacementKeeperName ? ` ${R.prettifyPersonName(statusResult.replacementKeeperName)} is now the default time keeper.` : '';
       toast(isClosing ? `Masjid marked permanently closed.${replacement} People can still vote/select time keepers.` : 'Masjid reactivated.');
     } catch (err) {
@@ -4697,14 +4831,23 @@
     }
   }
 
+  // Detail payloads carry no distance; keep the one the list already knows.
+  function withKnownDistance(m) {
+    if (!m || m.distanceKm != null) return m;
+    const known = [view.selected, ...view.nearby, ...(view.searchResults || []), ...view.favorites]
+      .find(x => x?.id === m.id && x.distanceKm != null);
+    return known ? { ...m, distanceKm: known.distanceKm } : m;
+  }
+
   function replaceMosqueEverywhere(m) {
-    const merge = (x) => x.id === m.id ? { ...x, ...m } : x;
+    const mergeInto = (x) => ({ ...x, ...m, distanceKm: m.distanceKm ?? x.distanceKm });
+    const merge = (x) => x.id === m.id ? mergeInto(x) : x;
     view.nearby = view.nearby.map(merge);
     view.favorites = view.favorites.map(merge);
     if (view.searchResults) view.searchResults = view.searchResults.map(merge);
-    if (view.selected?.id === m.id) view.selected = { ...view.selected, ...m };
+    if (view.selected?.id === m.id) view.selected = mergeInto(view.selected);
     if (view.defaultMosqueObj?.id === m.id) {
-      view.defaultMosqueObj = { ...view.defaultMosqueObj, ...m };
+      view.defaultMosqueObj = mergeInto(view.defaultMosqueObj);
       renderHero();
     }
     try { storage.saveMosqueCache?.(view.selected?.id === m.id ? view.selected : m); } catch {}
@@ -4759,8 +4902,16 @@
     }
   }
   function closeDrawer() {
-    if (location.hash.startsWith('#mosque/')) history.back();
-    else closeDrawerInternal();
+    if (location.hash.startsWith('#mosque/')) {
+      // Only step back over an entry we pushed; a direct #mosque/ link has none.
+      if (String(history.state?.overlay || '').startsWith('mosque/')) { history.back(); return; }
+      history.replaceState({ overlay: '' }, '', location.pathname + location.search);
+      closeDrawerInternal();
+      // The link also opened the map underneath; reconcile it with the bare URL.
+      applyHashState();
+      return;
+    }
+    closeDrawerInternal();
   }
   function closeDrawerInternal() {
     closeKeeperScreen();
@@ -4789,29 +4940,42 @@
     }
   }
 
+  let favoriteInFlight = false;
   async function toggleFavoriteFromDrawer() {
-    if (!view.selected) return;
+    if (favoriteInFlight || !view.selected) return;
     // Favorites currently live server-side only — gate them. (Future:
     // refactor to local-first like default mosque + reminders.)
     if (!requireSignIn('save favorites', () => toggleFavoriteFromDrawer())) return;
+    const target = view.selected;
+    favoriteInFlight = true;
     try {
-      const res = await api.toggleFavorite(view.selected.id);
+      const res = await api.toggleFavorite(target.id);
       const saved = !!res.favorite;
-      view.selected.isFavorite = saved;
-      drawerEls.favoriteBtn.setAttribute('aria-pressed', saved ? 'true' : 'false');
-      drawerEls.favoriteBtn.querySelector('span').textContent = saved ? 'Saved' : 'Save to favorites';
+      target.isFavorite = saved;
+      if (view.selected?.id === target.id) {
+        view.selected.isFavorite = saved;
+        drawerEls.favoriteBtn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+        drawerEls.favoriteBtn.querySelector('span').textContent = saved ? 'Saved' : 'Save to favorites';
+      }
       await loadFavorites();
       renderActivePanel();
-      toast(saved ? `Saved ${view.selected.name}` : 'Removed from favorites');
+      toast(saved ? `Saved ${target.name}` : 'Removed from favorites');
     } catch (err) {
       toast(`Favorite failed: ${err.message}`);
+    } finally {
+      favoriteInFlight = false;
     }
   }
 
   // Adapt the backend's timings shape to the frontend's expected shape.
   // Backend uses `dhuhr`, frontend expects `zuhr` mirror; jummah may be array.
+  // In-flight guard: a double tap would otherwise send the same vote twice,
+  // and the second request toggles the first one off.
+  let voteInFlight = false;
   async function voteOnKeeper(mosqueId, keeper, voteType) {
+    if (voteInFlight) return;
     if (!keeper.latestSubmissionId) return toast('No submission to vote on');
+    voteInFlight = true;
     try {
       const res = await api.voteSubmission(keeper.latestSubmissionId, voteType);
       // Re-fetch the mosque so keeper ratings + ordering reflect the vote
@@ -4824,6 +4988,8 @@
       toast(err.status === 400 && /own submission/i.test(err.message)
         ? "Can't vote on your own submission"
         : `Vote failed: ${err.message}`);
+    } finally {
+      voteInFlight = false;
     }
   }
 
@@ -5348,7 +5514,20 @@
   // mains flicker cannot leave half-lit digits) and falls back to the
   // hidden file input — the stock camera app — when the camera API is
   // unavailable or the user denies permission.
+  // In-flight guard: a second tap gets the same capture promise from
+  // timetable-capture.js, so without it one shot would be read and applied twice.
+  let timetableScanInFlight = false;
   async function startTimetableScan() {
+    if (timetableScanInFlight) return;
+    timetableScanInFlight = true;
+    try {
+      await scanTimetableOnce();
+    } finally {
+      timetableScanInFlight = false;
+    }
+  }
+
+  async function scanTimetableOnce() {
     const m = view.defaultMosqueObj;
     if (!m) return;
     if (!requireSignIn(tScan('scan.signIn', null, 'scan the timetable'), () => startTimetableScan())) return;
