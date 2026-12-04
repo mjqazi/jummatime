@@ -5935,3 +5935,36 @@ body.is-native .headline {
   margin-bottom: 0.35rem;
 }
 body.is-native .next-card { margin-top: 0.45rem; }
+
+/* ─── Android app (body.is-native, set by mobile/native-bridge.js) ───
+   The app is already installed: no "get the app" pill or Play badge.
+   Between 481 and 560px the topbar drops back to the two columns it had
+   before the pill existed (≤480px has its own native layout above). */
+body.is-native .get-app-pill,
+body.is-native .foot__badge { display: none; }
+@media (min-width: 481px) and (max-width: 560px) {
+  body.is-native .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  body.is-native .langmenu { grid-column: 2; }
+  body.is-native .auth-btn { grid-column: 2; }
+}
+
+/* Photo-upload notices. Only the Android app uploads board photos, and
+   only it adds these elements (app.js, timetable-capture.js). */
+.next-card__scan-privacy {
+  margin: 0;
+  color: rgba(253, 250, 243, 0.72);
+  font: 500 0.68rem/1.35 var(--ui);
+  text-align: center;
+}
+.scan-capture__privacy {
+  position: relative;
+  z-index: 1;
+  margin: 0 1rem 0.35rem;
+  padding: 0.35rem 0.55rem;
+  max-width: 32rem;
+  text-align: center;
+  font: 500 0.72rem/1.3 var(--ui);
+  color: rgba(253, 250, 243, 0.84);
+  background: rgba(0, 0, 0, 0.62);
+  border-radius: var(--m3-corner-sm);
+}

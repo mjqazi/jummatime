@@ -68,6 +68,7 @@ describe('js/api.js — Authorization header', () => {
     delete window.storage;
     delete window.auth;
     delete window.fetch;
+    delete window.Capacitor;
   });
 
   it('uses the stored app JWT as Bearer token when one is present', async () => {
@@ -143,6 +144,34 @@ describe('js/api.js — Authorization header', () => {
     const [, init] = fetchMock.mock.calls[0];
     expect(init.headers.Authorization).toBeUndefined();
     expect(init.headers['X-Dev-User-Email']).toBeUndefined();
+  });
+
+  it('refuses to upload timetable photos from a signed-in browser and sends nothing', async () => {
+    localStorage.setItem('jamat_app_jwt', 'app.jwt.token');
+    delete window.Capacitor;
+    const image = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+    await expect(api.uploadTimetableScan(image, { clientCaptureId: 'c1' }))
+      .rejects.toMatchObject({ payload: { error: 'native_only' } });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('uploads timetable photos as authenticated multipart data without forcing a JSON content type', async () => {
+    localStorage.setItem('jamat_app_jwt', 'app.jwt.token');
+    window.Capacitor = { isNativePlatform: () => true };
+    const image = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+    const metadata = { clientCaptureId: '46f80a0f-89ea-4a72-994a-58a5fdc37a19' };
+
+    await api.uploadTimetableScan(image, metadata);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:6001/api/timetable-scans');
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer app.jwt.token');
+    expect(init.headers['Content-Type']).toBeUndefined();
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(init.body.get('image')).toBeInstanceOf(Blob);
+    expect(init.body.get('meta')).toBe(JSON.stringify(metadata));
   });
 
   it('reverseGeocode normalizes a direct Nominatim response', async () => {

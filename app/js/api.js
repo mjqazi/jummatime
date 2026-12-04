@@ -18,6 +18,12 @@ const api = (() => {
     return typeof flag === 'boolean' ? flag : isLocalDevHost();
   }
 
+  function assertNativePhotoUpload() {
+    if (!window.Capacitor?.isNativePlatform?.()) {
+      throw new ApiError(0, 'Timetable photos are only uploaded from the Android app', { error: 'native_only' });
+    }
+  }
+
   async function request(path, { method = 'GET', body, query, requireAuth = false, anonymous = false } = {}) {
     const url = new URL(cfg().apiBase + path, window.location.origin);
     if (query) {
@@ -26,7 +32,8 @@ const api = (() => {
       });
     }
 
-    const headers = { 'Content-Type': 'application/json' };
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+    const headers = isFormData ? {} : { 'Content-Type': 'application/json' };
     // Token preference order:
     //   1. App JWT (post-Google-exchange or post-email-register/login).
     //      Long-lived (30d), unifies email/password and Google flows.
@@ -61,7 +68,7 @@ const api = (() => {
       res = await fetch(url.toString(), {
         method,
         headers,
-        body: body ? JSON.stringify(body) : undefined,
+        body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
       });
     } catch (err) {
       throw new ApiError(0, `Network error: ${err.message}`);
@@ -457,6 +464,57 @@ const api = (() => {
       return request('/submissions', {
         method: 'POST',
         body,
+        requireAuth: true,
+      });
+    },
+
+    // Android app only: timetable photo upload and Vision reading. Both
+    // refuse, before building or sending anything, outside the native
+    // shell, so a signed-in browser can never upload a board photo.
+    async uploadTimetableScan(image, metadata) {
+      assertNativePhotoUpload();
+      if (useMock()) return { capture: { clientCaptureId: metadata.clientCaptureId, status: metadata.status } };
+      const form = new FormData();
+      form.append('image', image, `timetable-${metadata.clientCaptureId}.jpg`);
+      form.append('meta', JSON.stringify(metadata));
+      return request('/timetable-scans', { method: 'POST', body: form, requireAuth: true });
+    },
+
+    preferRemoteTimetableScan() {
+      return typeof navigator === 'undefined' || navigator.onLine !== false;
+    },
+
+    isRemoteScanUnavailable(err) {
+      if (!err) return false;
+      return err.status === 503
+        || err.status === 0
+        || err.payload?.error === 'scan_unavailable'
+        || err.code === 'scan_unavailable';
+    },
+
+    buildTimetableScanForm({ mosqueId, blob, clientLocalTime, captureLocation, clientCaptureId, source, variant }) {
+      const form = new FormData();
+      const filename = `timetable-${clientCaptureId || mosqueId || 'scan'}.jpg`;
+      form.append('image', blob, filename);
+      form.append('clientLocalTime', clientLocalTime);
+      if (captureLocation) form.append('captureLocation', JSON.stringify(captureLocation));
+      if (clientCaptureId) form.append('clientCaptureId', clientCaptureId);
+      if (source) form.append('source', source);
+      if (variant) form.append('variant', variant);
+      return form;
+    },
+
+    async scanTimetableImage({ mosqueId, blob, clientLocalTime, captureLocation, clientCaptureId, source, variant }) {
+      assertNativePhotoUpload();
+      if (useMock()) {
+        throw new ApiError(503, 'Photo reading is not configured on this server', { error: 'scan_unavailable' });
+      }
+      const form = this.buildTimetableScanForm({
+        mosqueId, blob, clientLocalTime, captureLocation, clientCaptureId, source, variant,
+      });
+      return request(`/mosques/${mosqueId}/timetable-scan`, {
+        method: 'POST',
+        body: form,
         requireAuth: true,
       });
     },

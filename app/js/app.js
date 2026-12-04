@@ -197,6 +197,7 @@
     wirePushUpdates();
     wireSuggestions();
     wireSunCard();
+    wireNativeScanNotice();
     wirePermissionRevocationBanner();
     wireAuthExpired();
     renderQazaSummary();
@@ -543,6 +544,8 @@
     // the device keeps receiving keeper-update pushes for the signed-out user.
     window.takbeerPush?.unsubscribeAll?.().catch(() => {});
     window.authExchange?.clearStoredAppJwt?.();
+    // Android app: queued board photos of this account leave the device.
+    window.JAMAT_TIMETABLE_UPLOAD?.dropOtherAccounts?.().catch(() => {});
     await window.auth?.signOut?.().catch(() => {});
     setEmail(null);
     view.me = null;
@@ -571,6 +574,7 @@
       // may linger for api.js to fall back to.
       view.me = null;
       view.favorites = [];
+      try { window.JAMAT_TIMETABLE_UPLOAD?.dropOtherAccounts?.().catch(() => {}); } catch {}
       try { window.auth?.signOut?.().catch(() => {}); } catch {}
       try { refreshAuthBtn(); } catch {}
       try { refreshInbox(); } catch {}
@@ -849,6 +853,9 @@
   // user continues exactly where they left off — same screen, same form
   // values — instead of being dropped back on a reset view.
   async function afterSignIn(email) {
+    // Android app: photos queued by a previous account are never sent
+    // with this account's credentials.
+    window.JAMAT_TIMETABLE_UPLOAD?.dropOtherAccounts?.().catch(() => {});
     // Capture the interrupted action BEFORE closing the modal: the close
     // path clears view.pendingAuthAction (that's the user-cancel path).
     const resume = view.pendingAuthAction;
@@ -2393,6 +2400,23 @@
     return true;
   }
 
+  // First-time reminder defaults. The website arms Jummah only (browser
+  // reminders ring only while the tab is open). The Android app rings
+  // through native notifications even when closed, so it keeps its
+  // shipped default: 10 min before each of the five daily jamats.
+  function defaultReminderPlan() {
+    if (window.Capacitor?.isNativePlatform?.()) {
+      return {
+        perPrayer: { fajr: 10, dhuhr: 10, asr: 10, maghrib: 10, isha: 10, jummah: null },
+        keys: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
+      };
+    }
+    return {
+      perPrayer: { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null, jummah: 10 },
+      keys: ['jummah'],
+    };
+  }
+
   function wireReminders() {
     const bell = document.getElementById('next-bell');
     const panel = document.getElementById('reminder-panel');
@@ -2421,10 +2445,10 @@
         if (noneArmed && !window.reminders.hasSavedPrefs() && !remindersNeedChosenDefault()) {
           const ok = await window.reminders.ensurePermission();
           if (ok) {
-            const defaults = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null, jummah: 10 };
-            prefs.perPrayer = { ...defaults, ...(prefs.perPrayer || {}) };
+            const plan = defaultReminderPlan();
+            prefs.perPrayer = { ...plan.perPrayer, ...(prefs.perPrayer || {}) };
             // Use existing minutes when present; otherwise fall back to 10.
-            for (const k of ['jummah']) {
+            for (const k of plan.keys) {
               if (!(prefs.perPrayer[k] > 0)) prefs.perPrayer[k] = 10;
               prefs.prayerEnabled[k] = true;
             }
@@ -2458,8 +2482,11 @@
         }
         const noneSet = Object.values(prefs.perPrayer || {}).every(v => !v);
         if (noneSet) {
-          prefs.perPrayer = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null, jummah: 10 };
-          prefs.prayerEnabled.jummah = true;
+          const plan = defaultReminderPlan();
+          prefs.perPrayer = { ...plan.perPrayer };
+          // Android shipped without arming prayerEnabled here; the website
+          // arms Jummah. Keep each as it was.
+          if (!window.Capacitor?.isNativePlatform?.()) prefs.prayerEnabled.jummah = true;
         }
         prefs.enabled = true;
         window.reminders.savePrefs(prefs);
@@ -5641,11 +5668,29 @@
     }
   }
 
-  // Read + normalise only: ImageData → on-device reader (retry at 1920
-  // if the digits came out small) → §5 result. The UI step lives in
-  // applyTimetableScan so a viewfinder bracket can decode twice and
-  // present once.
-  async function readAndNormalize(imageData, m, now) {
+  // Photo reading in the Android app: Google Vision on the backend first,
+  // the on-device 7-segment reader as the offline / 503 fallback, and the
+  // original photo queued for the private training store. The website
+  // reads on the device only and uploads nothing: js/timetable-upload.js
+  // does not install JAMAT_TIMETABLE_UPLOAD outside the native shell.
+  function nativeScanUploadsEnabled() {
+    return !!(window.Capacitor?.isNativePlatform?.() && window.JAMAT_TIMETABLE_UPLOAD);
+  }
+
+  // Android app: say, under the scan buttons, that board photos are
+  // uploaded. The website never uploads them, so it never shows this.
+  function wireNativeScanNotice() {
+    if (!nativeScanUploadsEnabled() || document.querySelector('.next-card__scan-privacy')) return;
+    const fileInput = document.getElementById('scan-file');
+    if (!fileInput?.parentNode) return;
+    const note = document.createElement('p');
+    note.className = 'next-card__scan-privacy';
+    note.dataset.i18n = 'scan.photoUploadNotice';
+    note.textContent = window.i18n?.t('scan.photoUploadNotice') ?? 'Photos are privately uploaded to improve time reading.';
+    fileInput.parentNode.insertBefore(note, fileInput);
+  }
+
+  async function readLocalTimetable(imageData) {
     const reader = window.JAMAT_TIMETABLE_READER;
     if (!reader?.readTimetable) throw new Error('Timetable reader is not loaded');
     let reading = await reader.readTimetable(imageData, { cropLongEdge: SCAN_CROP_EDGE });
@@ -5653,9 +5698,61 @@
     if ((reading.stats?.medianDigitHeight || 0) < 22 && panelLong > SCAN_CROP_EDGE) {
       reading = await reader.readTimetable(imageData, { cropLongEdge: SCAN_RETRY_EDGE });
     }
+    // The engine line in the summary only means something where Vision is
+    // the alternative (the Android app).
+    if (nativeScanUploadsEnabled()) reading.stats = { ...(reading.stats || {}), engine: 'local' };
+    return reading;
+  }
+
+  async function readTimetableImage(imageData, opts) {
+    if (!nativeScanUploadsEnabled()) return readLocalTimetable(imageData);
+    const preferVision = window.api?.preferRemoteTimetableScan
+      ? window.api.preferRemoteTimetableScan()
+      : (typeof navigator === 'undefined' || navigator.onLine !== false);
+    if (preferVision && window.api?.scanTimetableImage && window.JAMAT_TIMETABLE_UPLOAD?.imageDataToBlob) {
+      // A photo we cannot encode can still be read on the phone; never let
+      // the Vision path's JPEG step abort the whole scan.
+      const blob = await window.JAMAT_TIMETABLE_UPLOAD.imageDataToBlob(imageData, 0.9).catch(() => null);
+      if (!blob) return readLocalTimetable(imageData);
+      try {
+        const res = await window.api.scanTimetableImage({
+          mosqueId: opts.mosqueId,
+          blob,
+          clientLocalTime: opts.clientLocalTime,
+          captureLocation: opts.captureLocation,
+          clientCaptureId: opts.clientCaptureId,
+          source: opts.source,
+          variant: opts.variant,
+        });
+        if (res?.capture && opts.clientCaptureId) {
+          await window.JAMAT_TIMETABLE_UPLOAD.markStored?.(opts.clientCaptureId);
+        }
+        const reading = res?.data || res;
+        if (reading?.stats) reading.stats.engine = reading.stats.engine || 'vision';
+        return reading;
+      } catch (err) {
+        if (err?.status === 401) throw err;
+        if (!window.api.isRemoteScanUnavailable?.(err)) throw err;
+      }
+    }
+    return readLocalTimetable(imageData);
+  }
+
+  // Read + normalise only: ImageData → reader (see readTimetableImage) →
+  // §5 result. The UI step lives in applyTimetableScan so a viewfinder
+  // bracket can decode twice and present once.
+  async function readAndNormalize(imageData, m, now, captureMeta) {
     const when = now || new Date();
     const pad2 = (n) => String(n).padStart(2, '0');
     const clientLocalTime = `${pad2(when.getHours())}:${pad2(when.getMinutes())}:${pad2(when.getSeconds())}`;
+    const reading = await readTimetableImage(imageData, {
+      mosqueId: m.id,
+      clientLocalTime,
+      captureLocation: pendingCapture.captureLocation || null,
+      clientCaptureId: captureMeta?.clientCaptureId || null,
+      source: captureMeta?.source,
+      variant: captureMeta?.variant,
+    });
     return R.normalizeTimetableScan(reading, {
       windows: sunWindowsForMosque(m),
       clientLocalTime,
@@ -5672,6 +5769,49 @@
     };
   }
 
+  // Android app only (no-op on the website): queue the original photo for
+  // the private training store, then record the reader outcome on it.
+  function queueTrainingCapture(image, mosqueId, source, variant, captureStats) {
+    const uploads = window.JAMAT_TIMETABLE_UPLOAD;
+    if (!nativeScanUploadsEnabled() || !uploads?.enqueue || !image) return Promise.resolve(null);
+    const capturedAt = new Date().toISOString();
+    const locationAtCapture = pendingCapture.captureLocation || null;
+    return uploads.enqueue(image, {
+      mosqueId,
+      source,
+      variant,
+      selected: false,
+      status: 'pending',
+      width: image.width,
+      height: image.height,
+      capturedAt,
+      captureLocation: locationAtCapture,
+      result: captureStats ? { capture: captureStats } : null,
+    }).then((id) => {
+      if (!locationAtCapture && pendingCapture.locationPromise) {
+        pendingCapture.locationPromise.then((location) => {
+          if (location) uploads.update(id, { captureLocation: location }).catch(() => {});
+        }).catch(() => {});
+      }
+      return id;
+    }).catch(() => null);
+  }
+
+  function finishTrainingCapture(idPromise, result, error, selected, status) {
+    const uploads = window.JAMAT_TIMETABLE_UPLOAD;
+    if (!nativeScanUploadsEnabled() || !uploads?.update) return;
+    idPromise.then((id) => {
+      if (!id) return;
+      const patch = {
+        selected: !!selected,
+        status: status || (error ? 'error' : (R.scanHasAnyReading(result) ? 'read' : 'unread')),
+        result: uploads.compactResult(result, error),
+      };
+      if (pendingCapture.captureLocation) patch.captureLocation = pendingCapture.captureLocation;
+      uploads.update(id, patch).catch(() => {});
+    }).catch(() => {});
+  }
+
   // Viewfinder path: decode the dark composite first; only decode the
   // one-stop-brighter alternate when the dark result is weak
   // (!clockMatched or quality < 0.6). The two are never blended.
@@ -5680,13 +5820,31 @@
     if (!shot?.image || !m) return;
     setScanButtonsDisabled(true);
     toast(tScan('scan.reading', null, 'Reading the timetable…'), 15000);
+    const darkUpload = queueTrainingCapture(shot.image, m.id, 'viewfinder', 'dark', shot.stats);
+    const bracketUpload = shot.alternate?.image
+      ? queueTrainingCapture(shot.alternate.image, m.id, 'viewfinder', 'bracket', shot.alternate.stats)
+      : Promise.resolve(null);
+    let dark = null;
+    let bracket = null;
+    let bracketAttempted = false;
+    let capturesFinalized = false;
     try {
       const now = new Date();
-      const dark = await readAndNormalize(shot.image, m, now);
-      let bracket = null;
+      const darkId = await darkUpload;
+      const bracketId = await bracketUpload;
+      dark = await readAndNormalize(shot.image, m, now, {
+        clientCaptureId: darkId,
+        source: 'viewfinder',
+        variant: 'dark',
+      });
       let chosen = dark;
       if (shot.alternate?.image && R.shouldTryBracket(dark)) {
-        bracket = await readAndNormalize(shot.alternate.image, m, now);
+        bracketAttempted = true;
+        bracket = await readAndNormalize(shot.alternate.image, m, now, {
+          clientCaptureId: bracketId,
+          source: 'viewfinder',
+          variant: 'bracket',
+        });
         chosen = R.chooseScanResult(dark, bracket);
       }
       const winner = chosen === bracket ? 'bracket' : 'dark';
@@ -5700,8 +5858,25 @@
             : (shot.alternate && shot.alternate.stats ? { ...shot.alternate.stats } : null),
         },
       };
+      finishTrainingCapture(darkUpload, dark, null, winner === 'dark');
+      finishTrainingCapture(
+        bracketUpload,
+        bracket,
+        null,
+        winner === 'bracket',
+        bracketAttempted ? undefined : 'unprocessed',
+      );
+      capturesFinalized = true;
       await applyTimetableScan(m.id, chosen);
     } catch (err) {
+      if (!capturesFinalized) {
+        finishTrainingCapture(darkUpload, dark, dark ? null : err, !!dark);
+        if (bracketAttempted) {
+          finishTrainingCapture(bracketUpload, bracket, bracket ? null : err, !!bracket);
+        } else {
+          finishTrainingCapture(bracketUpload, null, null, false, 'unprocessed');
+        }
+      }
       if (err?.status === 401) requireSignIn(tScan('scan.signIn', null, 'scan the timetable'), () => startTimetableScan());
       else toast(tScan('scan.failed', null, 'Could not read the timetable. Try a closer, straighter photo.'), 5000);
     } finally {
@@ -5716,11 +5891,20 @@
     if (!imageData || !m) return;
     setScanButtonsDisabled(true);
     toast(tScan('scan.reading', null, 'Reading the timetable…'), 15000);
+    const upload = queueTrainingCapture(imageData, m.id, 'file', 'file', captureStats);
+    let result = null;
     try {
-      const result = await readAndNormalize(imageData, m, new Date());
+      const captureId = await upload;
+      result = await readAndNormalize(imageData, m, new Date(), {
+        clientCaptureId: captureId,
+        source: 'file',
+        variant: 'file',
+      });
       if (captureStats) result.stats = { ...(result.stats || {}), capture: captureStats };
+      finishTrainingCapture(upload, result, null, true);
       await applyTimetableScan(m.id, result);
     } catch (err) {
+      if (!result) finishTrainingCapture(upload, null, err, false);
       if (err?.status === 401) requireSignIn(tScan('scan.signIn', null, 'scan the timetable'), () => startTimetableScan());
       else toast(tScan('scan.failed', null, 'Could not read the timetable. Try a closer, straighter photo.'), 5000);
     } finally {
@@ -5895,6 +6079,13 @@
     }
     if (noteEl) {
       const bits = [];
+      // Set only in the Android app, where Vision can read the board.
+      const engine = result?.stats?.engine;
+      if (engine === 'vision') {
+        bits.push(tScan('scan.engineVision', null, 'Read by Google Vision'));
+      } else if (engine === 'local') {
+        bits.push(tScan('scan.engineLocal', null, 'Read on this phone (offline)'));
+      }
       if (result?.notes && result.confidence !== 'high') bits.push(result.notes);
       if (result?.stats?.calibration && result.stats.calibration.matched === false) {
         bits.push(tScan('scan.clockUnconfirmed', null, 'Board clock could not be confirmed — check every time'));
