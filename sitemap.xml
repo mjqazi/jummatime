@@ -169,12 +169,6 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://jummatime.com/jumma-time/marseille.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
     <loc>https://jummatime.com/jumma-time/barcelona.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
@@ -422,12 +416,6 @@
   </url>
   <url>
     <loc>https://jummatime.com/ar/jumma-time/peshawar.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://jummatime.com/ar/jumma-time/marseille.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
@@ -685,12 +673,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jummatime.com/bn/jumma-time/marseille.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://jummatime.com/bn/jumma-time/barcelona.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
@@ -938,12 +920,6 @@
   </url>
   <url>
     <loc>https://jummatime.com/fa/jumma-time/peshawar.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://jummatime.com/fa/jumma-time/marseille.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
@@ -1201,12 +1177,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jummatime.com/fr/jumma-time/marseille.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://jummatime.com/fr/jumma-time/barcelona.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
@@ -1454,12 +1424,6 @@
   </url>
   <url>
     <loc>https://jummatime.com/hi/jumma-time/peshawar.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://jummatime.com/hi/jumma-time/marseille.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
@@ -1717,12 +1681,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jummatime.com/id/jumma-time/marseille.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://jummatime.com/id/jumma-time/barcelona.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
@@ -1970,12 +1928,6 @@
   </url>
   <url>
     <loc>https://jummatime.com/ms/jumma-time/peshawar.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://jummatime.com/ms/jumma-time/marseille.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
@@ -2233,12 +2185,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://jummatime.com/tr/jumma-time/marseille.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://jummatime.com/tr/jumma-time/barcelona.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
@@ -2486,12 +2432,6 @@
   </url>
   <url>
     <loc>https://jummatime.com/ur/jumma-time/peshawar.html</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://jummatime.com/ur/jumma-time/marseille.html</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
