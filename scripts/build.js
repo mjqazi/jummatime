@@ -877,7 +877,7 @@ function cityMasjidSection(c) {
         </p>
         <p class="update-ask"><strong>Time wrong, or your masjid missing?</strong>
           <a href="${esc(webAppUrl({ city: c }))}" data-webapp="city-update-time" data-city="${esc(c.slug)}">Update it in JummaTime</a>.
-          Snap the timetable board or type the time; it takes about a minute.</p>`;
+          Snap the timetable board or type the time; it takes about a minute. Every correct time helps the next visitor reach Jummah on time, and in shaa Allah earns you ajr (reward) for each person it helps.</p>`;
   }
 
   const masjidList = c.masjids.map((m) => `<li>${esc(masjidName(m))}</li>`).join('\n            ');
@@ -1310,7 +1310,7 @@ function addTimeCallout(c, href) {
           <p class="eyebrow">No Jummah times posted yet</p>
           <h2>Be the first to post Jummah time in ${esc(c.name)}</h2>
           <p>Nobody has added a Jummah time for ${esc(c.name)} yet. If you pray Jummah here, add your masjid's time.
-          It takes about a minute, it's free, and every traveler who searches after you will find it.</p>
+          It takes about a minute and it's free. The next visitor who searches finds their Jummah because of you, and in shaa Allah you earn ajr (reward) for every person it helps.</p>
           <ol class="add-time__steps">
             <li><strong>Open JummaTime</strong> and search for ${esc(c.name)}.</li>
             <li><strong>Pick your masjid</strong>, or tap <em>Add a masjid</em> if it isn't listed.</li>
@@ -1440,7 +1440,7 @@ ${HEADER}
           <p class="hero-note">Free, no ads. Get a reminder before the khutbah. Times are posted by local worshippers and masjid timekeepers; confirm before you set out.</p>`
             : `<p class="hero__lead">
             No one has posted a Jummah time for ${esc(c.name)} yet. Know when your masjid holds Jummah?
-            Add it in about a minute and help every traveler who searches after you.
+            Add it in about a minute: it helps the next visitor find their Jummah, and in shaa Allah earns you ajr for every person it helps.
           </p>
           <div class="btn-row">
             <a class="btn btn--primary" href="${esc(cityAppHref)}" data-webapp="city-hero-add" data-city="${esc(c.slug)}">Add a Jummah time</a>
@@ -1909,6 +1909,58 @@ function addHomeGuideLinks(document, locale) {
   footer.appendChild(langNav);
 }
 
+// A welcome block above the app on the English home page: what JummaTime
+// does, one big "Find Jummah near me" button (it presses the app's own
+// #btn-locate), cities that have real times, and an invitation to add
+// missing times. Website only: app/index.html (the Android app) is not
+// changed. Other languages keep the plain app until translations exist.
+function addHomeWelcome(document) {
+  const main = document.querySelector('main.page');
+  if (!main) return;
+  const cities = indexableCities.filter((c) => verifiedMasjids(c).length).slice(0, 8);
+  const chips = cities.map((c) => {
+    const n = verifiedMasjids(c).length;
+    return `<a class="jt-welcome__city" href="/jumma-time/${c.slug}.html">${esc(c.name)} <span>${n} ${n === 1 ? 'masjid' : 'masjids'}</span></a>`;
+  }).join('');
+  const section = document.createElement('section');
+  section.className = 'jt-welcome';
+  section.setAttribute('aria-labelledby', 'jt-welcome-title');
+  section.innerHTML = `
+      <p class="jt-welcome__kicker">Free · no ads · times posted by local worshippers</p>
+      <h2 id="jt-welcome-title" class="jt-welcome__title">Find Jummah at a masjid near you, on time.</h2>
+      <p class="jt-welcome__lead">See each masjid's real Friday prayer time, posted by the people who pray there,
+        and get a reminder before the khutbah every Friday.</p>
+      <div class="jt-welcome__actions">
+        <button type="button" class="jt-welcome__go" onclick="var b=document.getElementById('btn-locate');if(b){b.click();b.scrollIntoView({behavior:'smooth',block:'center'});}">Find Jummah near me</button>
+        <a href="${PLAY}&amp;referrer=utm_source%3Djummatime%26utm_medium%3Dhome-welcome" data-play="home-welcome" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" alt="Get it on Google Play" width="162" height="48"></a>
+      </div>
+      ${chips ? `<p class="jt-welcome__label">Jummah times by city</p><div class="jt-welcome__cities">${chips}<a class="jt-welcome__city jt-welcome__city--all" href="/jumma-near-me.html#cities">All cities →</a></div>` : ''}
+      <p class="jt-welcome__ask"><strong>Your masjid not listed, or its time missing?</strong>
+        Add it in about a minute. It helps the next visitor find their Jummah, and in shaa Allah earns you ajr
+        (reward) for every person it helps. <a href="/for-masjids.html">How to add a Jummah time</a></p>`;
+  main.insertBefore(section, main.firstChild);
+
+  const style = document.createElement('style');
+  style.textContent = `
+.jt-welcome{max-width:1040px;margin:1.2rem auto .4rem;padding:1.6rem 1.5rem;border-radius:20px;background:linear-gradient(135deg,#0f2a1f,#1d3b2d);color:#f3efe6;box-sizing:border-box}
+.jt-welcome__kicker{margin:0 0 .4rem;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#e5d2b0}
+.jt-welcome__title{margin:0;font-size:clamp(1.5rem,3.4vw,2.3rem);line-height:1.15;color:#fff}
+.jt-welcome__lead{margin:.6rem 0 1.1rem;max-width:58ch;color:#cfdcd2;font-size:1.02rem;line-height:1.5}
+.jt-welcome__actions{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem}
+.jt-welcome__go{border:0;border-radius:999px;padding:.85rem 1.5rem;font:inherit;font-weight:700;font-size:1.02rem;background:#c9a66b;color:#1a1205;cursor:pointer}
+.jt-welcome__go:hover{background:#d8b77c}
+.jt-welcome__actions img{display:block;height:48px;width:auto}
+.jt-welcome__label{margin:1.3rem 0 .5rem;font-size:.85rem;color:#e5d2b0}
+.jt-welcome__cities{display:flex;flex-wrap:wrap;gap:.45rem}
+.jt-welcome__city{display:inline-flex;gap:.4rem;align-items:baseline;padding:.4rem .75rem;border-radius:999px;background:rgba(255,255,255,.08);color:#fff;text-decoration:none;font-size:.92rem}
+.jt-welcome__city span{color:#e5d2b0;font-size:.8rem}
+.jt-welcome__city:hover{background:rgba(255,255,255,.16)}
+.jt-welcome__ask{margin:1.2rem 0 0;padding-top:1rem;border-top:1px solid rgba(255,255,255,.14);color:#cfdcd2;font-size:.93rem;line-height:1.5}
+.jt-welcome__ask a{color:#e5d2b0}
+@media (max-width:600px){.jt-welcome{margin:.6rem .6rem .2rem;padding:1.2rem 1.1rem}}`;
+  document.head.appendChild(style);
+}
+
 function applicationHome(locale) {
   const copy = appCopy;
   const baseline = locale.code === 'en' ? {} : JSON.parse(fs.readFileSync(path.join(ROOT, `app/i18n/${locale.code}.json`), 'utf8'));
@@ -2022,6 +2074,7 @@ function applicationHome(locale) {
     graph['@graph'].push(appNode());
   }
   schema.textContent = jsonForScript(graph);
+  if (locale.code === 'en') addHomeWelcome(document);
   addHomeGuideLinks(document, locale);
   const html = dom.serialize().replace(/^[ \t]+(?=\r?$)/gm, '');
   dom.window.close();

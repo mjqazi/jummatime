@@ -122,7 +122,23 @@
     }
   ]
 }</script>
-<link rel="alternate" hreflang="en" href="https://jummatime.com/"><link rel="alternate" hreflang="ar" href="https://jummatime.com/ar/"><link rel="alternate" hreflang="bn" href="https://jummatime.com/bn/"><link rel="alternate" hreflang="fa" href="https://jummatime.com/fa/"><link rel="alternate" hreflang="fr" href="https://jummatime.com/fr/"><link rel="alternate" hreflang="hi" href="https://jummatime.com/hi/"><link rel="alternate" hreflang="id" href="https://jummatime.com/id/"><link rel="alternate" hreflang="ms" href="https://jummatime.com/ms/"><link rel="alternate" hreflang="tr" href="https://jummatime.com/tr/"><link rel="alternate" hreflang="ur" href="https://jummatime.com/ur/"><link rel="alternate" hreflang="x-default" href="https://jummatime.com/"><meta property="og:locale:alternate" content="ar_SA"><meta property="og:locale:alternate" content="bn_BD"><meta property="og:locale:alternate" content="fa_IR"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="hi_IN"><meta property="og:locale:alternate" content="id_ID"><meta property="og:locale:alternate" content="ms_MY"><meta property="og:locale:alternate" content="tr_TR"><meta property="og:locale:alternate" content="ur_PK"></head>
+<link rel="alternate" hreflang="en" href="https://jummatime.com/"><link rel="alternate" hreflang="ar" href="https://jummatime.com/ar/"><link rel="alternate" hreflang="bn" href="https://jummatime.com/bn/"><link rel="alternate" hreflang="fa" href="https://jummatime.com/fa/"><link rel="alternate" hreflang="fr" href="https://jummatime.com/fr/"><link rel="alternate" hreflang="hi" href="https://jummatime.com/hi/"><link rel="alternate" hreflang="id" href="https://jummatime.com/id/"><link rel="alternate" hreflang="ms" href="https://jummatime.com/ms/"><link rel="alternate" hreflang="tr" href="https://jummatime.com/tr/"><link rel="alternate" hreflang="ur" href="https://jummatime.com/ur/"><link rel="alternate" hreflang="x-default" href="https://jummatime.com/"><meta property="og:locale:alternate" content="ar_SA"><meta property="og:locale:alternate" content="bn_BD"><meta property="og:locale:alternate" content="fa_IR"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="hi_IN"><meta property="og:locale:alternate" content="id_ID"><meta property="og:locale:alternate" content="ms_MY"><meta property="og:locale:alternate" content="tr_TR"><meta property="og:locale:alternate" content="ur_PK"><style>
+.jt-welcome{max-width:1040px;margin:1.2rem auto .4rem;padding:1.6rem 1.5rem;border-radius:20px;background:linear-gradient(135deg,#0f2a1f,#1d3b2d);color:#f3efe6;box-sizing:border-box}
+.jt-welcome__kicker{margin:0 0 .4rem;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#e5d2b0}
+.jt-welcome__title{margin:0;font-size:clamp(1.5rem,3.4vw,2.3rem);line-height:1.15;color:#fff}
+.jt-welcome__lead{margin:.6rem 0 1.1rem;max-width:58ch;color:#cfdcd2;font-size:1.02rem;line-height:1.5}
+.jt-welcome__actions{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem}
+.jt-welcome__go{border:0;border-radius:999px;padding:.85rem 1.5rem;font:inherit;font-weight:700;font-size:1.02rem;background:#c9a66b;color:#1a1205;cursor:pointer}
+.jt-welcome__go:hover{background:#d8b77c}
+.jt-welcome__actions img{display:block;height:48px;width:auto}
+.jt-welcome__label{margin:1.3rem 0 .5rem;font-size:.85rem;color:#e5d2b0}
+.jt-welcome__cities{display:flex;flex-wrap:wrap;gap:.45rem}
+.jt-welcome__city{display:inline-flex;gap:.4rem;align-items:baseline;padding:.4rem .75rem;border-radius:999px;background:rgba(255,255,255,.08);color:#fff;text-decoration:none;font-size:.92rem}
+.jt-welcome__city span{color:#e5d2b0;font-size:.8rem}
+.jt-welcome__city:hover{background:rgba(255,255,255,.16)}
+.jt-welcome__ask{margin:1.2rem 0 0;padding-top:1rem;border-top:1px solid rgba(255,255,255,.14);color:#cfdcd2;font-size:.93rem;line-height:1.5}
+.jt-welcome__ask a{color:#e5d2b0}
+@media (max-width:600px){.jt-welcome{margin:.6rem .6rem .2rem;padding:1.2rem 1.1rem}}</style></head>
 <body>
   <!-- ─── INBOX BANNER (only shown to keepers with pending suggestions) ─── -->
   <div class="inbox-banner" id="inbox-banner" hidden="" role="alert" aria-live="polite">
@@ -190,7 +206,19 @@
   </header>
 
   <!-- ─── HERO ─── -->
-  <main class="page">
+  <main class="page"><section class="jt-welcome" aria-labelledby="jt-welcome-title">
+      <p class="jt-welcome__kicker">Free · no ads · times posted by local worshippers</p>
+      <h2 id="jt-welcome-title" class="jt-welcome__title">Find Jummah at a masjid near you, on time.</h2>
+      <p class="jt-welcome__lead">See each masjid's real Friday prayer time, posted by the people who pray there,
+        and get a reminder before the khutbah every Friday.</p>
+      <div class="jt-welcome__actions">
+        <button type="button" class="jt-welcome__go" onclick="var b=document.getElementById('btn-locate');if(b){b.click();b.scrollIntoView({behavior:'smooth',block:'center'});}">Find Jummah near me</button>
+        <a href="https://play.google.com/store/apps/details?id=com.jummatime.android&amp;referrer=utm_source%3Djummatime%26utm_medium%3Dhome-welcome" data-play="home-welcome" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" alt="Get it on Google Play" width="162" height="48"></a>
+      </div>
+      <p class="jt-welcome__label">Jummah times by city</p><div class="jt-welcome__cities"><a class="jt-welcome__city" href="/jumma-time/london.html">London <span>8 masjids</span></a><a class="jt-welcome__city" href="/jumma-time/karachi.html">Karachi <span>7 masjids</span></a><a class="jt-welcome__city" href="/jumma-time/lahore.html">Lahore <span>7 masjids</span></a><a class="jt-welcome__city" href="/jumma-time/islamabad.html">Islamabad <span>6 masjids</span></a><a class="jt-welcome__city" href="/jumma-time/chicago.html">Chicago <span>4 masjids</span></a><a class="jt-welcome__city" href="/jumma-time/berlin.html">Berlin <span>4 masjids</span></a><a class="jt-welcome__city" href="/jumma-time/leicester.html">Leicester <span>4 masjids</span></a><a class="jt-welcome__city" href="/jumma-time/montreal.html">Montreal <span>4 masjids</span></a><a class="jt-welcome__city jt-welcome__city--all" href="/jumma-near-me.html#cities">All cities →</a></div>
+      <p class="jt-welcome__ask"><strong>Your masjid not listed, or its time missing?</strong>
+        Add it in about a minute. It helps the next visitor find their Jummah, and in shaa Allah earns you ajr
+        (reward) for every person it helps. <a href="/for-masjids.html">How to add a Jummah time</a></p></section>
     <section class="hero" aria-labelledby="hero-headline">
       <!-- Compact top: kicker + WhatsApp share glyph on one row, headline
            full-width beneath (owner: simple logo, less vertical space). -->
