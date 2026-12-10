@@ -2074,7 +2074,14 @@ function applicationHome(locale) {
     graph['@graph'].push(appNode());
   }
   schema.textContent = jsonForScript(graph);
-  if (locale.code === 'en') addHomeWelcome(document);
+  if (locale.code === 'en') {
+    addHomeWelcome(document);
+    // Bing Webmaster Tools ownership check for https://jummatime.com/.
+    const bing = document.createElement('meta');
+    bing.setAttribute('name', 'msvalidate.01');
+    bing.setAttribute('content', '30DF03A2C23AE3292D57473593555359');
+    document.head.appendChild(bing);
+  }
   addHomeGuideLinks(document, locale);
   const html = dom.serialize().replace(/^[ \t]+(?=\r?$)/gm, '');
   dom.window.close();
