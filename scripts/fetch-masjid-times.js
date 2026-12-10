@@ -22,10 +22,32 @@ const API = 'https://takbeertime.com/api';
 const PER_CITY = 8;            // max masjids shown per city page
 const SCHEDULE_PAGE_CAP = 2000; // safety cap on schedule pages (100/page); the API passed 250 pages in late 2026
 const CONCURRENCY = 5;
-const MAX_CRAWL_PASSES = 4;     // repeat the schedule crawl until coverage is reached
+const MAX_CRAWL_PASSES = 8;     // repeat the schedule crawl until coverage is reached
 const CRAWL_COVERAGE = 0.995;   // share of the API's schedule count that must be seen
 const MIN_KEEP_RATIO = 0.8;    // refuse to write if fewer cities than this share of the existing file's target cities
 const TODAY = new Date().toISOString().slice(0, 10);
+
+// Countries spelled the way Takbeer Time and the city lists differ.
+const COUNTRY_ALIASES = {
+  uk: 'united-kingdom', 'great-britain': 'united-kingdom', england: 'united-kingdom',
+  scotland: 'united-kingdom', wales: 'united-kingdom',
+  usa: 'united-states', us: 'united-states', 'united-states-of-america': 'united-states',
+  uae: 'united-arab-emirates', turkey: 'turkiye', 'republic-of-turkiye': 'turkiye',
+  'russian-federation': 'russia', 'ivory-coast': 'cote-d-ivoire', gambia: 'the-gambia',
+  'korea-republic-of': 'south-korea', 'state-of-palestine': 'palestine',
+};
+function countryKey(c) {
+  const k = slugify(c || '');
+  return COUNTRY_ALIASES[k] || k;
+}
+// A masjid whose record names another country is a same-name city elsewhere
+// (Saint Petersburg, Russia picked up a masjid recorded in Canada). An empty
+// country is allowed: many records leave it blank.
+function sameCountry(masjidCountry, targetCountry) {
+  const a = countryKey(masjidCountry);
+  const b = countryKey(targetCountry);
+  return !a || !b || a === b;
+}
 
 function slugify(s) {
   return String(s)
@@ -99,6 +121,7 @@ async function crawlSchedules() {
           mosqueId: s.mosqueId,
           name: (s.mosque && s.mosque.name) || 'Masjid',
           city: (s.mosque && s.mosque.city) || '',
+          country: (s.mosque && s.mosque.country) || '',
           jummahTimes: times,
           verifiedSchedule: s.verificationStatus === 'verified',
           score
@@ -215,7 +238,7 @@ async function main() {
         const sameCity =
           slugify(m.city || '') === slugify(city.name) ||
           slugify(m.city || '') === slugify(city.name.replace(/ city$/i, ''));
-        if (!sameCity) continue;
+        if (!sameCity || !sameCountry(m.country, city.country)) continue;
         const popularity = (Number(m.viewCount) || 0) + (Number(m.favoriteCount) || 0);
         joined.push({
           name: m.name,
@@ -238,6 +261,7 @@ async function main() {
       const citySlugs = new Set([slugify(city.name), slugify(city.name.replace(/ city$/i, ''))]);
       for (const sched of scheduleByMosque.values()) {
         if (listed.has(sched.mosqueId) || !citySlugs.has(slugify(sched.city || ''))) continue;
+        if (!sameCountry(sched.country, city.country)) continue;
         joined.push({
           name: sched.name,
           jummahTimes: sched.jummahTimes,
