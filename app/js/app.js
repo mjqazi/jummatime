@@ -2407,13 +2407,15 @@
 
   // First-time reminder defaults. The website arms Jummah only (browser
   // reminders ring only while the tab is open). The Android app rings
-  // through native notifications even when closed, so it keeps its
-  // shipped default: 10 min before each of the five daily jamats.
+  // through native notifications even when closed: 10 min before each of
+  // the five daily jamats, and Jummah too. Reminders skip Dhuhr on
+  // Fridays, so without Jummah the Android default had no Friday midday
+  // reminder at all.
   function defaultReminderPlan() {
     if (window.Capacitor?.isNativePlatform?.()) {
       return {
-        perPrayer: { fajr: 10, dhuhr: 10, asr: 10, maghrib: 10, isha: 10, jummah: null },
-        keys: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'],
+        perPrayer: { fajr: 10, dhuhr: 10, asr: 10, maghrib: 10, isha: 10, jummah: 10 },
+        keys: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'jummah'],
       };
     }
     return {
