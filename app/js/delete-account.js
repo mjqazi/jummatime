@@ -98,7 +98,9 @@
       // Defensive: if somehow the link is visible while signed-out,
       // fall through to the public form rather than open a confirm
       // dialog the user can't act on.
-      window.location.href = '/delete-account.html';
+      // Use the footer's public link: '/delete-account.html' does not
+      // exist inside the Android app.
+      window.location.href = links.public.href;
       return;
     }
     openModal();
@@ -196,6 +198,26 @@
       localStorage.removeItem('jamat_auth');
       localStorage.removeItem('takbeer_fcm_topics_v1');
       localStorage.removeItem('takbeer_fcm_pending_v1');
+      // Personal data kept on the device: saved location, missed-prayer
+      // records (keyed by email), masjid ratings, cached masjids and
+      // stored preferences. The language choice is left alone.
+      localStorage.removeItem('jamat.userCoords');
+      localStorage.removeItem('jamat_mosque_cache_v1');
+      localStorage.removeItem('jamat_user_defaults');
+      localStorage.removeItem('reminder_preferences');
+      const prefixes = ['jamat_qaza_records_v1', 'takbeer_amenity_ratings_v1'];
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && prefixes.some((p) => key === p || key.startsWith(`${p}:`))) localStorage.removeItem(key);
+      }
+    } catch { /* best-effort */ }
+    try { sessionStorage.removeItem('jt.startLocation'); } catch { /* best-effort */ }
+
+    // 4. Queued board photos and their GPS fixes (Android only). The
+    //    account's token is gone by now, so every queued record counts as
+    //    another account's and is deleted.
+    try {
+      await window.JAMAT_TIMETABLE_UPLOAD?.dropOtherAccounts?.();
     } catch { /* best-effort */ }
 
     setStatus('Account deleted. Reloading…', 'is-ok');

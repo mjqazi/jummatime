@@ -9,6 +9,9 @@
 const api = (() => {
   const cfg = () => window.JAMAT_CONFIG;
   const useMock = () => !!cfg()?.useMockData;
+  // One URL path segment. Ids can come from the page hash, so "../" must
+  // not be able to reach a different endpoint.
+  const seg = (v) => encodeURIComponent(String(v));
   function isLocalDevHost() {
     const h = window.location?.hostname || '';
     return h === 'localhost' || h === '127.0.0.1' || h === '' || h.endsWith('.local') || h.endsWith('.trycloudflare.com');
@@ -247,7 +250,7 @@ const api = (() => {
       if (useMock()) return state.mosques.find((m) => m.id === id);
       let m;
       try {
-        m = await request(`/mosques/${id}`);
+        m = await request(`/mosques/${seg(id)}`);
       } catch (err) {
         // Network/server failure → return the last good copy so the
         // user keeps seeing their masjid's times. Caller can decide
@@ -315,7 +318,7 @@ const api = (() => {
     },
 
     async withdrawAsKeeper(mosqueId) {
-      return request(`/mosques/${mosqueId}/keepers/me/withdraw`, {
+      return request(`/mosques/${seg(mosqueId)}/keepers/me/withdraw`, {
         method: 'POST',
         requireAuth: true,
       });
@@ -352,12 +355,12 @@ const api = (() => {
     },
 
     async updateMosque(id, patch) {
-      const updated = await request(`/mosques/${id}`, { method: 'PUT', body: patch, requireAuth: true });
+      const updated = await request(`/mosques/${seg(id)}`, { method: 'PUT', body: patch, requireAuth: true });
       return adaptMosque(updated);
     },
 
     async setMosqueStatus(id, status) {
-      const updated = await request(`/mosques/${id}/status`, {
+      const updated = await request(`/mosques/${seg(id)}/status`, {
         method: 'POST',
         body: { status },
         requireAuth: true,
@@ -374,7 +377,7 @@ const api = (() => {
 
     async submitMosqueReview(mosqueId, review) {
       if (useMock()) return { id: 'mock-review', mosqueId, ...review };
-      return request(`/mosques/${mosqueId}/reviews`, {
+      return request(`/mosques/${seg(mosqueId)}/reviews`, {
         method: 'POST',
         body: review,
         requireAuth: true,
@@ -389,7 +392,7 @@ const api = (() => {
         storage.saveFavorites(state.user.favoriteMosques);
         return { favorite: idx === -1 };
       }
-      const res = await request(`/mosques/${mosqueId}/favorite`, { method: 'POST', requireAuth: true });
+      const res = await request(`/mosques/${seg(mosqueId)}/favorite`, { method: 'POST', requireAuth: true });
       // Mirror server state into local cache so UI reactions are instant.
       const has = state.user.favoriteMosques.includes(mosqueId);
       if (res.favorite && !has) state.user.favoriteMosques.push(mosqueId);
@@ -512,7 +515,7 @@ const api = (() => {
       const form = this.buildTimetableScanForm({
         mosqueId, blob, clientLocalTime, captureLocation, clientCaptureId, source, variant,
       });
-      return request(`/mosques/${mosqueId}/timetable-scan`, {
+      return request(`/mosques/${seg(mosqueId)}/timetable-scan`, {
         method: 'POST',
         body: form,
         requireAuth: true,
@@ -527,7 +530,7 @@ const api = (() => {
 
     async voteSubmission(submissionId, voteType, reportReason) {
       if (useMock()) return { voted: true, voteType };
-      return request(`/submissions/${submissionId}/vote`, {
+      return request(`/submissions/${seg(submissionId)}/vote`, {
         method: 'POST',
         body: { voteType, reportReason },
         requireAuth: true,
@@ -568,7 +571,7 @@ const api = (() => {
 
     async markQazaRecordPrayed(id, prayedAt) {
       if (useMock()) return { record: { id, prayedAt: prayedAt || new Date().toISOString() } };
-      return request(`/qaza/${id}/prayed`, {
+      return request(`/qaza/${seg(id)}/prayed`, {
         method: 'PATCH',
         body: { prayedAt: prayedAt || new Date().toISOString() },
         requireAuth: true,
@@ -580,10 +583,10 @@ const api = (() => {
       return request('/suggestions/inbox', { requireAuth: true });
     },
     async acceptSuggestion(id) {
-      return request(`/suggestions/${id}/accept`, { method: 'POST', requireAuth: true });
+      return request(`/suggestions/${seg(id)}/accept`, { method: 'POST', requireAuth: true });
     },
     async declineSuggestion(id, note) {
-      return request(`/suggestions/${id}/decline`, { method: 'POST', body: { note }, requireAuth: true });
+      return request(`/suggestions/${seg(id)}/decline`, { method: 'POST', body: { note }, requireAuth: true });
     },
 
     async listNotifications({ unread = false } = {}) {
@@ -597,7 +600,7 @@ const api = (() => {
         if (n) n.read = true;
         return { id, read: true };
       }
-      return request(`/users/me/notifications/${id}/read`, { method: 'PATCH', requireAuth: true });
+      return request(`/users/me/notifications/${seg(id)}/read`, { method: 'PATCH', requireAuth: true });
     },
 
     async markAllNotificationsRead() {

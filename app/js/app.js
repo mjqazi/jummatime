@@ -2351,7 +2351,7 @@
     const now = new Date();
     let best = null;
     for (const dayOffset of [0, 1]) {
-      const day = new Date(now.getTime() + dayOffset * 24 * 60 * 60 * 1000);
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12);
       const isFri = day.getDay() === 5;
       for (const key of PRAYER_KEYS) {
         if (!prefs.prayerEnabled?.[key]) continue;
@@ -2383,10 +2383,15 @@
     const hh = String(fireDate.getHours()).padStart(2, '0');
     const mm = String(fireDate.getMinutes()).padStart(2, '0');
     const whenLabel = best.dayOffset === 0 ? '' : ' tomorrow';
-    // Use innerHTML so the strong tag renders. Interpolated values come
-    // from a fixed enum (PRETTY) + zero-padded numerics + a literal string
-    // — no XSS surface.
-    lineEl.innerHTML = `Next reminder: <strong>${PRETTY[best.key]}${whenLabel} at ${R.fmt12(best.time)}</strong> · rings at ${hh}:${mm} (${best.minutesBefore} min before)`;
+    // Built from text nodes: best.time comes from the API, so it must
+    // never be parsed as HTML.
+    const strong = document.createElement('strong');
+    strong.textContent = `${PRETTY[best.key]}${whenLabel} at ${R.fmt12(best.time)}`;
+    lineEl.replaceChildren(
+      document.createTextNode('Next reminder: '),
+      strong,
+      document.createTextNode(` · rings at ${hh}:${mm} (${best.minutesBefore} min before)`)
+    );
     lineEl.removeAttribute('hidden');
     lineEl.hidden = false;
     lineEl.style.display = 'block';
@@ -4639,7 +4644,7 @@
       credit?.classList.toggle('is-stale', isStale);
       if (drawerEls.stalePill) {
         const keeperName = m.effectiveKeeperName || effectiveKeeper?.submitterName;
-        drawerEls.stalePill.hidden = !keeperName;
+        drawerEls.stalePill.hidden = !(isStale && keeperName);
         if (drawerEls.staleKeeperName) {
           drawerEls.staleKeeperName.textContent = keeperName ? R.prettifyPersonName(keeperName) : 'the keeper';
         }
@@ -4866,7 +4871,8 @@
     return known ? { ...m, distanceKm: known.distanceKm } : m;
   }
 
-  function replaceMosqueEverywhere(m) {
+  function replaceMosqueEverywhere(fresh) {
+    const { fromCache, ...m } = fresh || {};
     const mergeInto = (x) => ({ ...x, ...m, distanceKm: m.distanceKm ?? x.distanceKm });
     const merge = (x) => x.id === m.id ? mergeInto(x) : x;
     view.nearby = view.nearby.map(merge);
@@ -4877,7 +4883,9 @@
       view.defaultMosqueObj = mergeInto(view.defaultMosqueObj);
       renderHero();
     }
-    try { storage.saveMosqueCache?.(view.selected?.id === m.id ? view.selected : m); } catch {}
+    if (!fromCache) {
+      try { storage.saveMosqueCache?.(view.selected?.id === m.id ? view.selected : m); } catch {}
+    }
     if (view.selected?.id === m.id) paintDrawer(view.selected);
     renderActivePanel();
     populateMapList();
@@ -4913,6 +4921,9 @@
       const m = await api.getMosque(id);
       replaceMosqueEverywhere(m);
       paintDrawer(m);
+      if (m.fromCache) {
+        toast(window.i18n?.t('next.refreshOffline') ?? "Offline — couldn't reach the server.");
+      }
       drawerEls.submitForm.hidden = true;
       drawerEls.editForm.hidden = true;
       drawerEls.contributors.innerHTML = '<li class="muted">Loading…</li>';

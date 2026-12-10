@@ -206,7 +206,9 @@ const reminders = (() => {
     const nativeItems = [];
 
     for (let dayOffset = 0; dayOffset <= DAYS_AHEAD_TO_SCHEDULE; dayOffset += 1) {
-      const day = new Date(now.getTime() + dayOffset * 24 * 60 * 60 * 1000);
+      // Calendar day at local noon: a 24-hour step can skip or repeat a
+      // day across a clock change.
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12);
       const isFriday = day.getDay() === 5;
 
       for (const key of PRAYER_KEYS) {
