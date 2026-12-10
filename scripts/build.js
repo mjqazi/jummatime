@@ -874,7 +874,10 @@ function cityMasjidSection(c) {
         <p class="source-note">
           Times last checked <time datetime="${esc(checked)}">${esc(humanDate(checked))}</time>.
           Run a masjid in ${esc(c.name)}? <a href="/for-masjids.html">Publish or update your Jummah time for free</a> so travelers and locals see the right schedule.
-        </p>`;
+        </p>
+        <p class="update-ask"><strong>Time wrong, or your masjid missing?</strong>
+          <a href="${esc(webAppUrl({ city: c }))}" data-webapp="city-update-time" data-city="${esc(c.slug)}">Update it in JummaTime</a>.
+          Snap the timetable board or type the time; it takes about a minute.</p>`;
   }
 
   const masjidList = c.masjids.map((m) => `<li>${esc(masjidName(m))}</li>`).join('\n            ');
@@ -1087,7 +1090,7 @@ ${ogAlternateMeta}  <meta property="og:type" content="${opts.ogType || 'website'
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 ${fontLinks()}
-  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <link rel="stylesheet" href="/css/jummatime.css?v=5" />
   <script src="/js/jummatime.js?v=4" defer></script>
 ${googleAnalyticsTag()}
   <script type="application/ld+json">
@@ -1297,6 +1300,55 @@ function localizedFooter(locale, currentPath, indexable) {
 }
 
 /* ---------- city page template ---------- */
+// Asks visitors on a city with no posted times to add one. Every step
+// here is a real control in the app: search, "Add a masjid", "Take a pic"
+// of the timetable board, "Enter the time yourself".
+function addTimeCallout(c, href) {
+  return `<section class="section-tight" id="add-time">
+      <div class="wrap">
+        <div class="add-time">
+          <p class="eyebrow">No Jummah times posted yet</p>
+          <h2>Be the first to post Jummah time in ${esc(c.name)}</h2>
+          <p>Nobody has added a Jummah time for ${esc(c.name)} yet. If you pray Jummah here, add your masjid's time.
+          It takes about a minute, it's free, and every traveler who searches after you will find it.</p>
+          <ol class="add-time__steps">
+            <li><strong>Open JummaTime</strong> and search for ${esc(c.name)}.</li>
+            <li><strong>Pick your masjid</strong>, or tap <em>Add a masjid</em> if it isn't listed.</li>
+            <li><strong>Snap the timetable board</strong> or type the Jummah time yourself.</li>
+          </ol>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="${esc(href)}" data-webapp="city-add-time" data-city="${esc(c.slug)}">Add a Jummah time</a>
+            <a class="btn btn--ghost" href="/for-masjids.html">I run a masjid</a>
+          </div>
+        </div>
+      </div>
+    </section>`;
+}
+
+// The install pitch: what the app does for you, in plain words.
+function installBand(c, href) {
+  return `<section class="section-tight" id="get-the-app">
+      <div class="wrap">
+        <div class="cta-band">
+          <p class="eyebrow" style="color:var(--brass-soft)">Free app · no ads · no sign-up to browse</p>
+          <h2>Never miss Jummah in ${esc(c.name)} again.</h2>
+          <ul class="cta-band__perks">
+            <li>A reminder before the khutbah, every Friday</li>
+            <li>Jummah and daily jamat times at masjids around you</li>
+            <li>Every Jummah session listed, so you can pick one you can reach</li>
+            <li>Directions to the masjid in one tap</li>
+          </ul>
+          <div class="btn-row">
+            ${playBadge('en', 'city-footer')}
+            <a class="btn btn--brass" href="${esc(href)}" data-webapp="city-footer" data-city="${esc(c.slug)}">Open in your browser</a>
+          </div>
+          <p class="cta-band__small">On iPhone? Open it in Safari, tap Share, then <em>Add to Home Screen</em>.
+            Already use it? <a href="${PLAY}" data-play="review" target="_blank" rel="noopener">Leave a review</a> so more people find it.</p>
+        </div>
+      </div>
+    </section>`;
+}
+
 function cityPage(c) {
   const localPath = `/jumma-time/${c.slug}.html`;
   const url = `${SITE}${localPath}`;
@@ -1375,21 +1427,31 @@ ${HEADER}
         <div>
           <p class="eyebrow">${placeLine}</p>
           <h1>Jummah time in <span class="accent">${esc(c.name)}</span></h1>
-          <p class="hero__lead">
+          ${verified.length
+            ? `<p class="hero__lead">
             Need Jumma or Friday prayer in ${esc(c.name)}? Compare nearby masjids and community-posted
             Jummah times so you can reach a congregation on time.
           </p>
           ${heroAnswerStrip(c)}
           <div class="btn-row">
-            <a class="btn btn--primary" href="${esc(cityAppHref)}" data-webapp="city-hero" data-city="${esc(c.slug)}">Search ${esc(c.name)} masjids</a>
+            <a class="btn btn--primary" href="${esc(cityAppHref)}" data-webapp="city-hero" data-city="${esc(c.slug)}">See all ${esc(c.name)} masjids</a>
             ${playBadge('en', 'city-hero')}
           </div>
-          <p class="hero-note">Free, no ads. Works on iPhone, Android, and desktop. Times are posted by local worshippers and masjid timekeepers; confirm before you set out.</p>
+          <p class="hero-note">Free, no ads. Get a reminder before the khutbah. Times are posted by local worshippers and masjid timekeepers; confirm before you set out.</p>`
+            : `<p class="hero__lead">
+            No one has posted a Jummah time for ${esc(c.name)} yet. Know when your masjid holds Jummah?
+            Add it in about a minute and help every traveler who searches after you.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="${esc(cityAppHref)}" data-webapp="city-hero-add" data-city="${esc(c.slug)}">Add a Jummah time</a>
+            ${playBadge('en', 'city-hero')}
+          </div>
+          <p class="hero-note">Free, no ads. Works on iPhone, Android, and desktop. <a href="#add-time">How it works</a></p>`}
         </div>
         ${widget(c)}
       </div>
     </section>
-
+${verified.length ? '' : addTimeCallout(c, cityAppHref)}
     <section class="section-tight">
       <div class="wrap">
         <div class="quick-answer">
@@ -1441,22 +1503,7 @@ ${HEADER}
       </div>
     </section>
 
-    <section class="section-tight">
-      <div class="wrap">
-        <div class="cta-band">
-          <p class="eyebrow" style="color:var(--brass-soft)">Don't miss the first takbeer</p>
-          <h2>Find your next Jummah in ${esc(c.name)}.</h2>
-          <p>Open JummaTime on the web or install the free Android app to compare nearby masjids and set Friday reminders.</p>
-          <div class="btn-row">
-            <a class="btn btn--brass" href="${esc(cityAppHref)}" data-webapp="city-footer" data-city="${esc(c.slug)}">Open ${esc(c.name)} in web app</a>
-            ${playBadge('en', 'city-footer')}
-          </div>
-          <p style="margin-top:1rem;font-size:0.9rem;color:#b9c9bd">
-            Already use it? <a style="color:var(--brass-soft)" href="${PLAY}" data-play="review" target="_blank" rel="noopener">Leave a review</a> so more travelers find it.
-          </p>
-        </div>
-      </div>
-    </section>
+    ${installBand(c, cityAppHref)}
 
     ${relatedCitiesSection(c)}<section class="section-tight">
       <div class="wrap">
