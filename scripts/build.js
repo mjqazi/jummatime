@@ -48,6 +48,7 @@ const priorityCities = fs.existsSync(priorityCitiesPath)
   ? JSON.parse(fs.readFileSync(priorityCitiesPath, 'utf8'))
   : [];
 const translatedLocales = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'locales.json'), 'utf8'));
+const appCopy = JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'data', 'jumma-copy.json'), 'utf8'));
 const EN_LOCALE = {
   code: 'en',
   name: 'English',
@@ -356,6 +357,14 @@ function cityPath(city, locale) {
   return localizedPath(locale, `/jumma-time/${city.slug}.html`);
 }
 
+function webAppUrl(opts) {
+  const params = new URLSearchParams();
+  if (opts && opts.city) params.set('city', typeof opts.city === 'string' ? opts.city : opts.city.name);
+  if (opts && opts.locale && opts.locale.code && opts.locale.code !== 'en') params.set('lang', opts.locale.code);
+  const qs = params.toString();
+  return qs ? `${WEBAPP}?${qs}` : WEBAPP;
+}
+
 function topAlternates(pageKey) {
   const englishHref = absoluteUrl(topPath(pageKey, EN_LOCALE));
   return LOCALES.map((locale) => ({
@@ -457,6 +466,11 @@ function websiteNode() {
     inLanguage: 'en',
     availableLanguage: LOCALES.map((locale) => locale.code),
     publisher: { '@id': ORG_ID },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${WEBAPP}?q={search_term_string}`,
+      'query-input': 'required name=search_term_string'
+    },
     hasPart: [
       { '@id': `${SITE}/#webpage` },
       { '@id': `${SITE}/jumma-near-me.html#webpage` },
@@ -588,23 +602,42 @@ function verifiedMasjids(c) {
   });
 }
 
-function masjidTimesTable(c, verified) {
+// Data-driven indexation: only index cities that have real community-posted
+// masjid times OR a curated city guide with local masjids. Stub cities stay
+// on disk (no 404s) with noindex,follow and automatically become indexable
+// as soon as real masjid data is fetched for them.
+function isIndexableCity(c) {
+  if (verifiedMasjids(c).length > 0) return true;
+  return Boolean(c.blurb) && Array.isArray(c.masjids) && c.masjids.length > 0;
+}
+
+function masjidTimesTable(c, verified, locale) {
+  const isLocalized = Boolean(locale && locale.code !== 'en');
+  const strings = isLocalized ? (appCopy[locale.code] || {}) : {};
+  const colMasjid = isLocalized ? (strings['dir.tabBrowse'] || 'Masjid') : 'Masjid';
+  const colTime = isLocalized ? (strings['next.jummahFirst'] || 'Jummah time') : 'Jummah time';
+  const colSource = isLocalized ? 'Takbeer Time' : 'Source';
   const rows = verified
-    .map(
-      (m) => `<tr>
+    .map((m) => {
+      const checkedNote = m.lastChecked
+        ? isLocalized
+          ? ` <span class="source-note"><time datetime="${esc(m.lastChecked)}">${esc(m.lastChecked)}</time></span>`
+          : ` <span class="source-note">checked <time datetime="${esc(m.lastChecked)}">${esc(humanDate(m.lastChecked))}</time></span>`
+        : '';
+      return `<tr>
             <th scope="row">${esc(m.name)}</th>
             <td><bdi dir="ltr">${esc(masjidTimeText(m))}</bdi></td>
-            <td><a href="${esc(m.sourceUrl)}" target="_blank" rel="noopener">${esc(m.sourceLabel || 'Takbeer Time')}</a>${m.lastChecked ? ` <span class="source-note">checked ${esc(m.lastChecked)}</span>` : ''}</td>
-          </tr>`
-    )
+            <td><a href="${esc(m.sourceUrl)}" target="_blank" rel="noopener">${esc(m.sourceLabel || 'Takbeer Time')}</a>${checkedNote}</td>
+          </tr>`;
+    })
     .join('\n          ');
   return `<div class="time-table-wrap">
           <table class="time-table">
             <thead>
               <tr>
-                <th scope="col">Masjid</th>
-                <th scope="col">Jummah time</th>
-                <th scope="col">Source</th>
+                <th scope="col">${esc(colMasjid)}</th>
+                <th scope="col">${esc(colTime)}</th>
+                <th scope="col">${esc(colSource)}</th>
               </tr>
             </thead>
             <tbody>
@@ -681,15 +714,25 @@ function cityDescription(c) {
     return withCountry.length <= 160 ? withCountry : `Jummah (Friday prayer) time in ${c.name}: ${tail}`;
   }
   const count = verified.length === 1 ? '1 masjid' : `${verified.length} masjids`;
-  const tail = ` ${count} with community-posted Friday prayer times, checked ${humanDate(checkedDate(verified))}.`;
-  let text = `Jummah times in ${c.name}: ${verified[0].name} ${masjidTimeText(verified[0])}`;
-  for (const m of verified.slice(1)) {
-    const next = `${text}; ${m.name} ${masjidTimeText(m)}`;
-    if (next.length + 1 + tail.length > 160) break;
-    text = next;
+  const checked = humanDate(checkedDate(verified));
+  const tail = ` (${count}, checked ${checked}).`;
+  const prefix = `Jummah times in ${c.name}: `;
+  const candidates = verified.map((m) => `${m.name} ${masjidTimeText(m)}`);
+  let text = '';
+  for (const entry of candidates) {
+    const next = text ? `${text}; ${entry}` : `${prefix}${entry}`;
+    if (next.length + tail.length <= 160) {
+      text = next;
+    }
   }
-  const out = `${text}.${tail}`;
-  return out.length <= 160 ? out : `Jummah times in ${c.name}:${tail}`;
+  if (text) return `${text}${tail}`;
+  const range = cityTimeRange(verified);
+  if (range) {
+    const when = range.single ? range.first : `${range.first}–${range.last}`;
+    const ranged = `Jummah times in ${c.name}: ${when} across ${count} (checked ${checked}). Find nearby masjids free on JummaTime.`;
+    if (ranged.length <= 160) return ranged;
+  }
+  return `Jummah times in ${c.name}: ${count} with community-posted Friday prayer times, checked ${checked}.`;
 }
 
 // One source for the FAQ, used for both the visible section and the JSON-LD
@@ -739,17 +782,21 @@ function cityQuickAnswer(c) {
             or install the free <strong>JummaTime</strong> app.`;
 }
 
-// Other cities in the same country: the closest thing a visitor is likely to
-// want next, and a tighter set of internal links than the full city list.
+// Other indexable cities in the same country: the closest thing a visitor is
+// likely to want next, keeping internal equity on pages with real data.
 function sameCountryCities(c) {
-  return cities.filter((other) => other.country === c.country && other.slug !== c.slug);
+  return cities.filter((other) => other.country === c.country && other.slug !== c.slug && isIndexableCity(other));
 }
 
 function relatedCitiesSection(c) {
   const related = sameCountryCities(c);
   if (!related.length) return '';
   const links = related
-    .map((o) => `<a class="city-link" href="/jumma-time/${o.slug}.html">Jummah time in ${esc(o.name)} <span>${esc(o.country)}</span></a>`)
+    .map((o) => {
+      const n = verifiedMasjids(o).length;
+      const badge = n ? `<span class="city-link__badge">${n} ${n === 1 ? 'masjid' : 'masjids'}</span> ` : '';
+      return `<a class="city-link" href="/jumma-time/${o.slug}.html">Jummah time in ${esc(o.name)} <span>${badge}${esc(o.country)}</span></a>`;
+    })
     .join('');
   return `<section class="section-tight">
       <div class="wrap">
@@ -762,17 +809,36 @@ function relatedCitiesSection(c) {
     `;
 }
 
+// Focused cross-links to other major indexable cities (prioritizing verified
+// times, excluding self and already-shown same-country cities). Replaces the
+// bloated 176-link dump on every city page.
+function featuredOtherCitiesHtml(c) {
+  const exclude = new Set([c.slug].concat(sameCountryCities(c).map((o) => o.slug)));
+  const pool = cities
+    .filter((o) => !exclude.has(o.slug) && isIndexableCity(o))
+    .sort((a, b) => verifiedMasjids(b).length - verifiedMasjids(a).length)
+    .slice(0, 12);
+  return pool
+    .map((o) => {
+      const n = verifiedMasjids(o).length;
+      const badge = n ? `<span class="city-link__badge">${n} ${n === 1 ? 'masjid' : 'masjids'}</span> ` : '';
+      return `<a class="city-link" href="/jumma-time/${o.slug}.html">Jummah time in ${esc(o.name)} <span>${badge}${esc(o.country)}</span></a>`;
+    })
+    .join('');
+}
+
 function cityMasjidSection(c) {
   const verified = verifiedMasjids(c);
   if (verified.length > 0) {
+    const checked = checkedDate(verified);
     return `<h2>Jummah times at masjids in ${esc(c.name)}</h2>
         <p>These Jummah times are posted by the local community in <strong>JummaTime</strong>. They are a
         starting point, not a guarantee — schedules shift with the season and for holidays, so confirm with the
         masjid before you set out. Open the app to see every masjid near your exact location, with reminders.</p>
         ${masjidTimesTable(c, verified)}
         <p class="source-note">
-          Times last checked ${esc(verified[0].lastChecked || fileDate('data/city-masjid-times.json'))}.
-          Run a masjid in ${esc(c.name)}? Keep your Jummah time accurate for everyone by updating it in JummaTime.
+          Times last checked <time datetime="${esc(checked)}">${esc(humanDate(checked))}</time>.
+          Run a masjid in ${esc(c.name)}? <a href="/for-masjids.html">Publish or update your Jummah time for free</a> so travelers and locals see the right schedule.
         </p>`;
   }
 
@@ -785,7 +851,7 @@ function cityMasjidSection(c) {
           actually pray there — plus reminders so you reach the masjid before the khutbah and first takbeer.
         </p>
         <p class="source-note">
-          Run a masjid in ${esc(c.name)}? Publish your official Jummah time in JummaTime so every traveler
+          Run a masjid in ${esc(c.name)}? <a href="/for-masjids.html">Publish your official Jummah time in JummaTime</a> so every traveler
           and new resident sees the correct time.
         </p>`;
   }
@@ -800,7 +866,7 @@ function cityMasjidSection(c) {
             ${masjidList}
         </ul>
         <p class="source-note">
-          Run one of these masjids? Publish your official Jummah time in JummaTime and keep your community
+          Run one of these masjids? <a href="/for-masjids.html">Publish your official Jummah time in JummaTime</a> and keep your community
           and every visitor on time.
         </p>`;
 }
@@ -882,7 +948,7 @@ function ogLocale(lang) {
   return (
     {
       en: 'en_US',
-      ar: 'ar_AR',
+      ar: 'ar_SA',
       bn: 'bn_BD',
       fa: 'fa_IR',
       fr: 'fr_FR',
@@ -931,15 +997,22 @@ function injectFontLinks(html) {
 function head(opts) {
   const lang = opts.lang || 'en';
   const dir = opts.dir ? ` dir="${opts.dir}"` : '';
+  const robots = opts.robots || 'index,follow,max-image-preview:large';
   const alternates =
-    opts.alternates ||
-    [
-      { hreflang: 'en', href: opts.url },
-      { hreflang: 'x-default', href: opts.url }
-    ];
-  const alternateLinks = alternates
-    .map((a) => `  <link rel="alternate" hreflang="${a.hreflang}" href="${a.href}" />`)
-    .join('\n');
+    opts.alternates === null
+      ? []
+      : opts.alternates || [
+          { hreflang: 'en', href: opts.url },
+          { hreflang: 'x-default', href: opts.url }
+        ];
+  const alternateLinks = alternates.length
+    ? alternates.map((a) => `  <link rel="alternate" hreflang="${a.hreflang}" href="${a.href}" />`).join('\n') + '\n'
+    : '';
+  const ogAlternateMeta = alternates.length
+    ? LOCALES.filter((l) => l.code !== lang)
+        .map((l) => `  <meta property="og:locale:alternate" content="${ogLocale(l.code)}" />`)
+        .join('\n') + '\n'
+    : '';
   return `<!doctype html>
 <html lang="${lang}"${dir}>
 <head>
@@ -948,11 +1021,10 @@ function head(opts) {
   <meta name="theme-color" content="#0F2A1E" />
   <title>${esc(opts.title)}</title>
   <meta name="description" content="${esc(opts.description)}" />
-  <meta name="robots" content="index,follow,max-image-preview:large" />
+  <meta name="robots" content="${esc(robots)}" />
   <meta name="author" content="${BRAND}" />
   <link rel="canonical" href="${opts.url}" />
-${alternateLinks}
-  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48" />
+${alternateLinks}  <link rel="icon" href="/favicon.ico?v=3" sizes="48x48" />
   <link rel="icon" type="image/svg+xml" href="/assets/brand/jummatime-icon.svg?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32x32.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/brand/jummatime-icon-192.png?v=3" />
@@ -961,7 +1033,7 @@ ${alternateLinks}
   <meta name="application-name" content="Jumma Time" />
   <meta name="google-play-app" content="app-id=com.jummatime.android" />
   <meta property="og:locale" content="${ogLocale(lang)}" />
-  <meta property="og:type" content="${opts.ogType || 'website'}" />
+${ogAlternateMeta}  <meta property="og:type" content="${opts.ogType || 'website'}" />
   <meta property="og:site_name" content="${BRAND}" />
   <meta property="og:title" content="${esc(opts.title)}" />
   <meta property="og:description" content="${esc(opts.description)}" />
@@ -980,8 +1052,8 @@ ${alternateLinks}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 ${fontLinks()}
-  <link rel="stylesheet" href="/css/jummatime.css?v=3" />
-  <script src="/js/jummatime.js" defer></script>
+  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <script src="/js/jummatime.js?v=4" defer></script>
 ${googleAnalyticsTag()}
   <script type="application/ld+json">
 ${jsonForScript(opts.jsonld)}
@@ -1007,8 +1079,9 @@ const HEADER = `<body>
     </div>
   </header>`;
 
-function widget() {
-  return `<aside class="jw" data-jummah-widget aria-label="Next Jummah countdown and masjid finder">
+function widget(city) {
+  const cityAttr = city ? ` data-jw-city="${esc(city.name)}"` : '';
+  return `<aside class="jw" data-jummah-widget${cityAttr} aria-label="Next Jummah countdown and masjid finder">
           <span class="jw__label">Next Jummah</span>
           <p class="jw__date" data-jw-date>This Friday</p>
           <div class="jw__clock" role="timer" aria-live="off">
@@ -1023,7 +1096,8 @@ function widget() {
         </aside>`;
 }
 
-function footer() {
+function footer(currentPath, indexable) {
+  const langHrefBase = indexable === false ? '/' : (currentPath || '/');
   return `  <footer class="site-footer">
     <div class="wrap site-footer__grid">
       <div>
@@ -1048,8 +1122,13 @@ function footer() {
       <div>
         <h4>App</h4>
         <a href="${PLAY}" data-play="footer-link" target="_blank" rel="noopener">Install on Android</a>
-        <a href="${WEBAPP}" target="_blank" rel="noopener">Use the web app</a>
+        <a href="${WEBAPP}" data-webapp="footer-link">Use the web app</a>
         <a href="/for-masjids.html">For masjids &amp; timekeepers</a>
+        <a href="/privacy.html">Privacy policy</a>
+      </div>
+      <div>
+        <h4>Languages</h4>
+        <div class="language-links">${languageLinks(langHrefBase)}</div>
       </div>
     </div>
     <div class="wrap site-footer__legal">
@@ -1086,8 +1165,9 @@ function localizedHeader(locale, activeKey) {
   </header>`;
 }
 
-function localizedWidget(locale) {
-  return `<aside class="jw" data-jummah-widget data-jw-locale="${esc(locale.code)}" data-jw-status-opening="${esc(locale.statusOpening || EN_LOCALE.statusOpening)}" data-jw-status-finding="${esc(locale.statusFinding || EN_LOCALE.statusFinding)}" data-jw-status-location-off="${esc(locale.statusLocationOff || EN_LOCALE.statusLocationOff)}" aria-label="${esc(locale.nextLabel)}">
+function localizedWidget(locale, city) {
+  const cityAttr = city ? ` data-jw-city="${esc(city.name)}"` : '';
+  return `<aside class="jw" data-jummah-widget data-jw-locale="${esc(locale.code)}"${cityAttr} data-jw-status-opening="${esc(locale.statusOpening || EN_LOCALE.statusOpening)}" data-jw-status-finding="${esc(locale.statusFinding || EN_LOCALE.statusFinding)}" data-jw-status-location-off="${esc(locale.statusLocationOff || EN_LOCALE.statusLocationOff)}" aria-label="${esc(locale.nextLabel)}">
           <span class="jw__label">${esc(locale.nextLabel)}</span>
           <p class="jw__date" data-jw-date>${esc(locale.thisFriday || EN_LOCALE.thisFriday)}</p>
           <div class="jw__clock" role="timer" aria-live="off">
@@ -1102,12 +1182,27 @@ function localizedWidget(locale) {
         </aside>`;
 }
 
-// On a city page, cities in the same country come first and the page does
-// not link to itself.
+// Ranked indexable cities: cities with real verified masjid times first
+// (ordered by masjid count), then curated cities with local guides.
+const indexableCities = cities
+  .filter(isIndexableCity)
+  .sort((a, b) => verifiedMasjids(b).length - verifiedMasjids(a).length);
+
+const rankedCities = indexableCities.concat(cities.filter((c) => !isIndexableCity(c)));
+
+// On a localized city page, show focused links to indexable cities (same
+// country first, capped at 12, never linking to self). On localized hub pages,
+// show all indexable cities (verified times first).
 function localizedCityGrid(locale, current) {
-  const list = current
-    ? sameCountryCities(current).concat(cities.filter((c) => c.country !== current.country))
-    : cities;
+  let list;
+  if (current) {
+    const same = sameCountryCities(current);
+    const exclude = new Set([current.slug].concat(same.map((c) => c.slug)));
+    const others = indexableCities.filter((c) => !exclude.has(c.slug));
+    list = same.concat(others).slice(0, 12);
+  } else {
+    list = indexableCities;
+  }
   return list
     .map(
       (c) =>
@@ -1117,7 +1212,7 @@ function localizedCityGrid(locale, current) {
 }
 
 function localizedFooterCities(locale) {
-  return cities
+  return indexableCities
     .slice(0, 8)
     .map((c) => `<a href="${cityPath(c, locale)}">${esc(fill(locale.cityH1, cityVars(c, locale)))}</a>`)
     .join('');
@@ -1130,7 +1225,8 @@ function languageLinks(currentPath) {
   }).join('');
 }
 
-function localizedFooter(locale, currentPath) {
+function localizedFooter(locale, currentPath, indexable) {
+  const langHrefBase = indexable === false ? '/' : currentPath;
   return `  <footer class="site-footer">
     <div class="wrap site-footer__grid">
       <div>
@@ -1151,12 +1247,12 @@ function localizedFooter(locale, currentPath) {
       <div>
         <h4>${esc(locale.footerApp)}</h4>
         <a href="${PLAY}" data-play="footer-${locale.code}" target="_blank" rel="noopener">${esc(locale.installApp)}</a>
-        <a href="${WEBAPP}" target="_blank" rel="noopener">${esc(locale.useWebApp)}</a>
+        <a href="${esc(webAppUrl({ locale }))}" data-webapp="footer-${locale.code}">${esc(locale.useWebApp)}</a>
         <a href="${topPath('forMasjids', locale)}">${esc(locale.navMasjids)}</a>
       </div>
       <div>
         <h4>${esc(locale.footerLanguages || 'Languages')}</h4>
-        <div class="language-links">${languageLinks(currentPath)}</div>
+        <div class="language-links">${languageLinks(langHrefBase)}</div>
       </div>
     </div>
     <div class="wrap site-footer__legal"><p>&copy; 2026 Jumma Time. ${esc(locale.legal)}</p></div>
@@ -1167,7 +1263,10 @@ function localizedFooter(locale, currentPath) {
 
 /* ---------- city page template ---------- */
 function cityPage(c) {
-  const url = `${SITE}/jumma-time/${c.slug}.html`;
+  const localPath = `/jumma-time/${c.slug}.html`;
+  const url = `${SITE}${localPath}`;
+  const indexable = isIndexableCity(c);
+  const cityAppHref = webAppUrl({ city: c });
   const masjidListNode = cityMasjidItemListNode(c, url);
   const verified = verifiedMasjids(c);
   const faq = cityFaq(c);
@@ -1185,7 +1284,7 @@ function cityPage(c) {
       '@type': 'WebPage',
       '@id': `${url}#webpage`,
       url: url,
-      name: `Jumma / Jummah time in ${c.name}`,
+      name: `Jummah time in ${c.name}`,
       description,
       about: `Finding Jumma and Jummah (Friday prayer) times at masjids in ${c.name}, ${c.country}`,
       keywords: SITE_KEYWORDS.concat([
@@ -1224,14 +1323,15 @@ function cityPage(c) {
     title,
     description,
     url: url,
-    alternates: cityAlternates(c),
+    robots: indexable ? 'index,follow,max-image-preview:large' : 'noindex,follow',
+    alternates: indexable ? cityAlternates(c) : null,
     jsonld: jsonldGraph
   })}
 ${HEADER}
   <main id="main">
     <div class="wrap">
       <nav class="breadcrumb" aria-label="Breadcrumb">
-        <a href="/">Home</a> &rsaquo; <a href="/jumma-near-me.html">Cities</a> &rsaquo; Jummah time in ${esc(c.name)}
+        <a href="/">Home</a> &rsaquo; <a href="/jumma-near-me.html#cities">Cities</a> &rsaquo; Jummah time in ${esc(c.name)}
       </nav>
     </div>
 
@@ -1239,19 +1339,19 @@ ${HEADER}
       <div class="wrap hero__grid">
         <div>
           <p class="eyebrow">${placeLine}</p>
-          <h1>Jumma / Jummah time in <span class="accent">${esc(c.name)}</span></h1>
+          <h1>Jummah time in <span class="accent">${esc(c.name)}</span></h1>
           <p class="hero__lead">
-            Need Jummah in ${esc(c.name)} this Friday? Compare nearby masjids and community-posted
-            Jumma and Jummah times so you can choose a congregation you can actually reach.
+            Need Jumma or Friday prayer in ${esc(c.name)}? Compare nearby masjids and community-posted
+            Jummah times so you can reach a congregation on time.
           </p>
           ${heroAnswerStrip(c)}
           <div class="btn-row">
-            <a class="btn btn--primary" href="${WEBAPP}" data-webapp="city-hero">Jummah near me</a>
+            <a class="btn btn--primary" href="${esc(cityAppHref)}" data-webapp="city-hero" data-city="${esc(c.slug)}">Search ${esc(c.name)} masjids</a>
             ${playBadge('en', 'city-hero')}
           </div>
-          <p class="hero-note">Free, no ads. Times are posted by local worshippers and masjid timekeepers; confirm with the masjid before you set out.</p>
+          <p class="hero-note">Free, no ads. Works on iPhone, Android, and desktop. Times are posted by local worshippers and masjid timekeepers; confirm before you set out.</p>
         </div>
-        ${widget()}
+        ${widget(c)}
       </div>
     </section>
 
@@ -1283,7 +1383,7 @@ ${HEADER}
       <div class="wrap prose">
         ${cityMasjidSection(c)}
         <div class="btn-row" style="margin-top:1.2rem">
-          <a class="btn btn--primary" href="${WEBAPP}" data-webapp="city-masjids">Find every masjid in ${esc(c.name)}</a>
+          <a class="btn btn--primary" href="${esc(cityAppHref)}" data-webapp="city-masjids" data-city="${esc(c.slug)}">Find every masjid in ${esc(c.name)}</a>
           ${playBadge('en', 'city-masjids')}
         </div>
       </div>
@@ -1292,7 +1392,7 @@ ${HEADER}
     <section class="faq">
       <div class="wrap">
         <p class="eyebrow">Quick answers</p>
-        <h2>Jumma / Jummah in ${esc(c.name)} — FAQ</h2>
+        <h2>Jummah in ${esc(c.name)} — FAQ</h2>
         <div style="margin-top:1.2rem">
           ${faq
             .map(
@@ -1311,10 +1411,10 @@ ${HEADER}
         <div class="cta-band">
           <p class="eyebrow" style="color:var(--brass-soft)">Don't miss the first takbeer</p>
           <h2>Find your next Jummah in ${esc(c.name)}.</h2>
-          <p>Install JummaTime, compare nearby masjids, and stop guessing the Friday prayer time.</p>
+          <p>Open JummaTime on the web or install the free Android app to compare nearby masjids and set Friday reminders.</p>
           <div class="btn-row">
+            <a class="btn btn--brass" href="${esc(cityAppHref)}" data-webapp="city-footer" data-city="${esc(c.slug)}">Open ${esc(c.name)} in web app</a>
             ${playBadge('en', 'city-footer')}
-            <a class="btn btn--ghost" style="color:var(--paper-2);border-color:var(--green-3)" href="${WEBAPP}" target="_blank" rel="noopener">Use the web app</a>
           </div>
           <p style="margin-top:1rem;font-size:0.9rem;color:#b9c9bd">
             Already use it? <a style="color:var(--brass-soft)" href="${PLAY}" data-play="review" target="_blank" rel="noopener">Leave a review</a> so more travelers find it.
@@ -1326,13 +1426,14 @@ ${HEADER}
     ${relatedCitiesSection(c)}<section class="section-tight">
       <div class="wrap">
         <p class="eyebrow">More cities</p>
-        <h2>Jumma / Jummah time in other cities</h2>
-        <div class="city-grid" style="margin-top:1.2rem"><!--CITYGRID--><!--/CITYGRID--></div>
+        <h2>Jummah times in major cities</h2>
+        <div class="city-grid" style="margin-top:1.2rem">${featuredOtherCitiesHtml(c)}</div>
+        <p style="margin-top:1rem"><a class="btn btn--ghost" href="/jumma-near-me.html#cities">Browse all cities</a></p>
       </div>
     </section>
   </main>
 
-${footer()}
+${footer(localPath, indexable)}
 `;
 }
 
@@ -1396,6 +1497,16 @@ function localizedTopPage(pageKey, locale) {
     </section>`
       : '';
 
+  const appHref = webAppUrl({ locale });
+  const breadcrumbHtml =
+    pageKey !== 'home'
+      ? `    <div class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="${topPath('home', locale)}">${esc(locale.homeAria || 'Home')}</a> &rsaquo; ${esc(localizedTopPageName(pageKey, locale))}
+      </nav>
+    </div>\n`
+      : '';
+
   return `${head({
     title,
     description,
@@ -1407,15 +1518,15 @@ function localizedTopPage(pageKey, locale) {
   })}
 ${localizedHeader(locale, pageKey)}
   <main id="main">
-    <section class="hero">
+${breadcrumbHtml}    <section class="hero">
       <div class="wrap hero__grid">
         <div>
           <p class="eyebrow">${esc(locale.localName)}</p>
           <h1>${esc(h1)}</h1>
           <p class="hero__lead">${esc(lead)}</p>
           <div class="btn-row">
+            <a class="btn btn--primary" href="${esc(appHref)}" data-webapp="${pageKey}-${locale.code}">${esc(locale.useWebApp)}</a>
             ${playBadge(locale.code, `${pageKey}-${locale.code}`)}
-            <a class="btn btn--ghost" href="${topPath('near', locale)}">${esc(locale.navNear)}</a>
           </div>
         </div>
         ${localizedWidget(locale)}
@@ -1436,15 +1547,15 @@ ${localizedHeader(locale, pageKey)}
         <h2>${esc(locale.bodyTitle)}</h2>
         <p>${esc(locale.body)}</p>
         <div class="btn-row" style="margin-top:1.2rem">
+          <a class="btn btn--primary" href="${esc(appHref)}" data-webapp="${pageKey}-body-${locale.code}">${esc(locale.useWebApp)}</a>
           ${playBadge(locale.code, `${pageKey}-body-${locale.code}`)}
-          <a class="btn btn--ghost" href="${WEBAPP}" target="_blank" rel="noopener">${esc(locale.useWebApp)}</a>
         </div>
       </div>
     </section>
 
     ${cityBlock}
   </main>
-${localizedFooter(locale, localPath)}
+${localizedFooter(locale, localPath, true)}
 `;
 }
 
@@ -1457,7 +1568,7 @@ function localizedCityMasjidSection(c, locale) {
   if (verified.length > 0) {
     return `<h2>${esc(fill(locale.cityCheckTitle, vars))}</h2>
         <p>${esc(fill(locale.cityCheckBody, vars))}</p>
-        ${masjidTimesTable(c, verified)}
+        ${masjidTimesTable(c, verified, locale)}
         <p class="source-note">${esc(fill(locale.citySourceNote, vars))}</p>`;
   }
 
@@ -1476,6 +1587,8 @@ function localizedCityMasjidSection(c, locale) {
 function localizedCityPage(c, locale) {
   const localPath = cityPath(c, locale);
   const url = absoluteUrl(localPath);
+  const indexable = isIndexableCity(c);
+  const cityAppHref = webAppUrl({ city: c, locale });
   const vars = cityVars(c, locale);
   // Translated titles all end with the brand; drop it when the title would be
   // cut off in search results. Google shows the site name separately anyway.
@@ -1536,11 +1649,18 @@ function localizedCityPage(c, locale) {
     url,
     lang: locale.code,
     dir: locale.dir,
-    alternates: cityAlternates(c),
+    robots: indexable ? 'index,follow,max-image-preview:large' : 'noindex,follow',
+    alternates: indexable ? cityAlternates(c) : null,
     jsonld: jsonldGraph
   })}
-${localizedHeader(locale, 'near')}
+${localizedHeader(locale, null)}
   <main id="main">
+    <div class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="${topPath('home', locale)}">${esc(locale.homeAria || 'Home')}</a> &rsaquo; <a href="${topPath('near', locale)}#cities">${esc(locale.footerCities)}</a> &rsaquo; ${esc(fill(locale.cityH1, vars))}
+      </nav>
+    </div>
+
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
@@ -1549,11 +1669,11 @@ ${localizedHeader(locale, 'near')}
           <p class="hero__lead">${esc(fill(locale.cityLead, vars))}</p>
           ${heroAnswerStrip(c, locale)}
           <div class="btn-row">
+            <a class="btn btn--primary" href="${esc(cityAppHref)}" data-webapp="city-${locale.code}" data-city="${esc(c.slug)}">${esc(locale.useWebApp)}</a>
             ${playBadge(locale.code, `city-${locale.code}`)}
-            <a class="btn btn--ghost" href="#masjids">${esc(locale.checkMasjids)}</a>
           </div>
         </div>
-        ${localizedWidget(locale)}
+        ${localizedWidget(locale, c)}
       </div>
     </section>
 
@@ -1568,7 +1688,7 @@ ${localizedHeader(locale, 'near')}
 
     <section class="section-tight">
       <div class="wrap prose">
-        <h2>${esc(fill(locale.cityH1, vars))}</h2>
+        <h2>${esc(locale.bodyTitle)}</h2>
         <p>${esc(fill(locale.cityBody, vars))}</p>
       </div>
     </section>
@@ -1577,8 +1697,8 @@ ${localizedHeader(locale, 'near')}
       <div class="wrap prose">
         ${localizedCityMasjidSection(c, locale)}
         <div class="btn-row" style="margin-top:1.2rem">
-          <a class="btn btn--primary" href="${PLAY}" data-play="city-masjids-${locale.code}" target="_blank" rel="noopener">${esc(locale.findButton)}</a>
-          <a class="btn btn--ghost" href="${WEBAPP}" target="_blank" rel="noopener">${esc(locale.useWebApp)}</a>
+          <a class="btn btn--primary" href="${esc(cityAppHref)}" data-webapp="city-masjids-${locale.code}" data-city="${esc(c.slug)}">${esc(locale.useWebApp)}</a>
+          ${playBadge(locale.code, `city-masjids-${locale.code}`)}
         </div>
       </div>
     </section>
@@ -1605,10 +1725,11 @@ ${localizedHeader(locale, 'near')}
         <p class="eyebrow">${esc(locale.footerCities)}</p>
         <h2>${esc(locale.cityMoreTitle)}</h2>
         <div class="city-grid" style="margin-top:1.2rem">${localizedCityGrid(locale, c)}</div>
+        <p style="margin-top:1rem"><a class="btn btn--ghost" href="${topPath('near', locale)}#cities">${esc(locale.cityGridTitle)}</a></p>
       </div>
     </section>
   </main>
-${localizedFooter(locale, localPath)}
+${localizedFooter(locale, localPath, indexable)}
 `;
 }
 
@@ -1638,14 +1759,15 @@ function injectGoogleAnalytics(html) {
   return html.replace('</head>', `${tag}</head>`);
 }
 
-const cityGridHtml = cities
-  .map(
-    (c) =>
-      `<a class="city-link" href="/jumma-time/${c.slug}.html">Jummah time in ${esc(c.name)} <span>${esc(c.country)}</span></a>`
-  )
+const cityGridHtml = rankedCities
+  .map((c) => {
+    const n = verifiedMasjids(c).length;
+    const badge = n ? `<span class="city-link__badge">${n} ${n === 1 ? 'masjid' : 'masjids'}</span> ` : '';
+    return `<a class="city-link" href="/jumma-time/${c.slug}.html" data-city-item="${esc((c.name + ' ' + c.country).toLowerCase())}">Jummah time in ${esc(c.name)} <span>${badge}${esc(c.country)}</span></a>`;
+  })
   .join('');
 
-const footerCitiesHtml = cities
+const footerCitiesHtml = indexableCities
   .slice(0, 8)
   .map((c) => `<a href="/jumma-time/${c.slug}.html">Jummah time in ${esc(c.name)}</a>`)
   .join('');
@@ -1661,18 +1783,18 @@ function topPageKeyForFile(fileName) {
 }
 
 // The home page is the app shell, and it had no plain link to any guide or
-// city page, so crawlers could only find them through the sitemap. Add a row
-// of ordinary links to the footer. Hrefs are root-absolute because the page
-// sets <base href="/app/">. Cities with listed times come first.
+// city page, so crawlers could only find them through the sitemap. Add rows
+// of ordinary links to the footer (guides, verified cities, and languages).
+// Hrefs are root-absolute because the page sets <base href="/app/">.
 function addHomeGuideLinks(document, locale) {
   const footer = document.querySelector('footer.foot');
   if (!footer) return;
-  const withTimes = cities.filter((c) => verifiedMasjids(c).length > 0);
-  const featured = withTimes.concat(cities.filter((c) => !withTimes.includes(c))).slice(0, 8);
+  const featured = indexableCities.slice(0, 10);
   const links = [
     [topPath('near', locale), locale.navNear],
     [topPath('what', locale), locale.navWhat],
     [topPath('travel', locale), locale.navTravel],
+    [topPath('masjid', locale), locale.code === 'en' ? 'Jummah in the masjid' : locale.masjidH1],
     [topPath('forMasjids', locale), locale.navMasjids]
   ].concat(featured.map((c) => [
     cityPath(c, locale),
@@ -1689,10 +1811,24 @@ function addHomeGuideLinks(document, locale) {
     nav.appendChild(a);
   });
   footer.appendChild(nav);
+
+  const langNav = document.createElement('nav');
+  langNav.className = 'foot__links foot__langs';
+  langNav.setAttribute('aria-label', locale.footerLanguages || 'Languages');
+  langNav.setAttribute('style', 'display:flex;flex-wrap:wrap;justify-content:center;gap:0.3rem 0.85rem;max-width:52rem;margin:0.75rem auto 0;line-height:1.5;font-size:0.86em');
+  LOCALES.forEach((other) => {
+    const a = document.createElement('a');
+    a.setAttribute('href', topPath('home', other));
+    a.setAttribute('hreflang', other.code);
+    if (other.code === locale.code) a.setAttribute('aria-current', 'page');
+    a.textContent = other.localName;
+    langNav.appendChild(a);
+  });
+  footer.appendChild(langNav);
 }
 
 function applicationHome(locale) {
-  const copy = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/data/jumma-copy.json'), 'utf8'));
+  const copy = appCopy;
   const baseline = locale.code === 'en' ? {} : JSON.parse(fs.readFileSync(path.join(ROOT, `app/i18n/${locale.code}.json`), 'utf8'));
   const strings = { ...baseline, ...copy.en, ...copy[locale.code] };
   const dom = new JSDOM(fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8'));
@@ -1716,6 +1852,28 @@ function applicationHome(locale) {
       if (value) el.setAttribute(attribute, value);
     });
   });
+  // Make Google Fonts non-blocking on generated homepages without touching app/index.html.
+  const blockingFont = document.querySelector('link[rel="stylesheet"][href^="https://fonts.googleapis.com/css2"]');
+  if (blockingFont) {
+    const fontHref = blockingFont.getAttribute('href');
+    const preload = document.createElement('link');
+    preload.setAttribute('rel', 'preload');
+    preload.setAttribute('as', 'style');
+    preload.setAttribute('href', fontHref);
+    blockingFont.parentNode.insertBefore(preload, blockingFont);
+    blockingFont.setAttribute('media', 'print');
+    blockingFont.setAttribute('onload', "this.media='all'");
+    const noscript = document.createElement('noscript');
+    const fallback = document.createElement('link');
+    fallback.setAttribute('rel', 'stylesheet');
+    fallback.setAttribute('href', fontHref);
+    noscript.appendChild(fallback);
+    blockingFont.parentNode.insertBefore(noscript, blockingFont.nextSibling);
+  }
+  // Keep jummatime.com privacy & account-deletion links on-domain.
+  document.querySelectorAll('footer.foot a[href="https://takbeertime.com/privacy.html"]').forEach((a) => a.setAttribute('href', '/privacy.html'));
+  document.querySelectorAll('footer.foot a[href="https://takbeertime.com/delete-account.html"]').forEach((a) => a.setAttribute('href', '/delete-account.html'));
+
   const url = absoluteUrl(topPath('home', locale));
   document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(el => el.remove());
   topAlternates('home').forEach(alternate => {
@@ -1725,7 +1883,15 @@ function applicationHome(locale) {
     link.href = alternate.href;
     document.head.appendChild(link);
   });
-  document.title = strings['app.pageTitle'];
+  const homeTitle =
+    locale.code === 'en'
+      ? 'JummaTime — Jummah & Friday Prayer Times at Nearby Masjids'
+      : strings['app.pageTitle'];
+  const homeDesc =
+    locale.code === 'en'
+      ? 'Find Jummah (Jumma) prayer times at masjids near you. Community-posted Friday khutbah and jamat times, multiple sessions, directions, and reminders. Free.'
+      : strings['app.pageDescription'];
+  document.title = homeTitle;
   document.querySelector('link[rel="canonical"]').href = url;
   document.querySelector('meta[property="og:url"]').content = url;
   const ogLocales = { en: 'en_US', ar: 'ar_SA', ur: 'ur_PK', fa: 'fa_IR', bn: 'bn_BD',
@@ -1739,10 +1905,10 @@ function applicationHome(locale) {
     document.head.appendChild(meta);
   });
   ['meta[property="og:title"]', 'meta[name="twitter:title"]'].forEach(selector => {
-    document.querySelector(selector).content = document.title;
+    document.querySelector(selector).content = homeTitle;
   });
   ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]'].forEach(selector => {
-    document.querySelector(selector).content = strings['app.pageDescription'];
+    document.querySelector(selector).content = homeDesc;
   });
   const schema = document.querySelector('script[type="application/ld+json"]');
   const graph = JSON.parse(schema.textContent);
@@ -1751,15 +1917,28 @@ function applicationHome(locale) {
     node.url = node['@type'] === 'WebPage' ? url : `${SITE}/`;
     if (node.publisher) node.publisher['@id'] = ORG_ID;
     if (node.isPartOf) node.isPartOf['@id'] = WEBSITE_ID;
+    if (node['@type'] === 'Organization') {
+      node.sameAs = [WEBAPP, PLAY, 'https://github.com/mjqazi/jummatime'];
+    }
+    if (node['@type'] === 'WebSite') {
+      node.potentialAction = {
+        '@type': 'SearchAction',
+        target: `${WEBAPP}?q={search_term_string}`,
+        'query-input': 'required name=search_term_string'
+      };
+    }
     if (node['@type'] !== 'Organization') {
       node.inLanguage = locale.code;
-      node.description = strings['app.pageDescription'];
+      node.description = homeDesc;
     }
     if (node['@type'] === 'WebPage') {
       node['@id'] = `${url}#webpage`;
-      node.name = document.title;
+      node.name = homeTitle;
     }
   });
+  if (!graph['@graph'].some((n) => n['@type'] === 'SoftwareApplication')) {
+    graph['@graph'].push(appNode());
+  }
   schema.textContent = jsonForScript(graph);
   addHomeGuideLinks(document, locale);
   const html = dom.serialize().replace(/^[ \t]+(?=\r?$)/gm, '');
@@ -1773,7 +1952,6 @@ if (!fs.existsSync(cityDir)) fs.mkdirSync(cityDir, { recursive: true });
 
 cities.forEach((c) => {
   let html = cityPage(c);
-  html = inject(html, 'CITYGRID', cityGridHtml);
   html = inject(html, 'FOOTERCITIES', footerCitiesHtml);
   const filePath = path.join(cityDir, `${c.slug}.html`);
   console.log(`  ${writeIfChanged(filePath, html) ? 'wrote' : 'unchanged'} jumma-time/${c.slug}.html`);
@@ -1788,10 +1966,15 @@ const topPages = fs
 topPages.forEach((f) => {
   const p = path.join(ROOT, f);
   let html = fs.readFileSync(p, 'utf8');
-  const hasInjectableMarkers = html.indexOf('<!--CITYGRID-->') !== -1 || html.indexOf('<!--FOOTERCITIES-->') !== -1;
+  const hasInjectableMarkers =
+    html.indexOf('<!--CITYGRID-->') !== -1 ||
+    html.indexOf('<!--FOOTERCITIES-->') !== -1 ||
+    html.indexOf('<!--LANGLINKS-->') !== -1;
   if (hasInjectableMarkers) {
     html = inject(html, 'CITYGRID', cityGridHtml);
     html = inject(html, 'FOOTERCITIES', footerCitiesHtml);
+    const localPath = f === 'index.html' ? '/' : `/${f}`;
+    html = inject(html, 'LANGLINKS', languageLinks(localPath));
   }
   if (f !== 'index.html') html = injectGoogleAnalytics(html);
   if (f !== 'index.html') html = injectFontLinks(html);
@@ -1828,11 +2011,11 @@ const urls = [
   { loc: `${SITE}/jumma-in-masjid.html`, file: 'jumma-in-masjid.html', pri: '0.8', freq: 'monthly' },
   { loc: `${SITE}/for-masjids.html`, file: 'for-masjids.html', pri: '0.7', freq: 'monthly' }
 ].concat(
-  cities.map((c) => ({
+  indexableCities.map((c) => ({
     loc: `${SITE}/jumma-time/${c.slug}.html`,
     file: `jumma-time/${c.slug}.html`,
-    pri: '0.8',
-    freq: 'monthly'
+    pri: verifiedMasjids(c).length > 0 ? '0.9' : '0.8',
+    freq: verifiedMasjids(c).length > 0 ? 'weekly' : 'monthly'
   }))
 );
 
@@ -1846,13 +2029,13 @@ LOCALES.filter((locale) => locale.code !== 'en').forEach((locale) => {
       freq: 'monthly'
     });
   });
-  cities.forEach((city) => {
+  indexableCities.forEach((city) => {
     const localPath = cityPath(city, locale);
     urls.push({
       loc: absoluteUrl(localPath),
       file: localPath.replace(/^\//, ''),
-      pri: '0.6',
-      freq: 'monthly'
+      pri: verifiedMasjids(city).length > 0 ? '0.7' : '0.6',
+      freq: verifiedMasjids(city).length > 0 ? 'weekly' : 'monthly'
     });
   });
 });

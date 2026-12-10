@@ -50,8 +50,8 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=3" />
-  <script src="/js/jummatime.js" defer></script>
+  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
   <script>
@@ -77,7 +77,7 @@
           "height": 512
         },
         "sameAs": [
-          "https://takbeertime.com/",
+          "https://jummatime.com/app/",
           "https://play.google.com/store/apps/details?id=com.jummatime.android"
         ]
       },
@@ -95,6 +95,11 @@
         ],
         "description": "Find community-posted Jumma, Jummah, and Friday prayer times at nearby masjids.",
         "inLanguage": "en",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://jummatime.com/app/?q={search_term_string}",
+          "query-input": "required name=search_term_string"
+        },
         "publisher": {
           "@id": "https://jummatime.com/#organization"
         }
@@ -133,7 +138,7 @@
         "primaryImageOfPage": {
           "@id": "https://jummatime.com/jumma-in-masjid.html#primaryimage"
         },
-        "dateModified": "2026-05-14",
+        "dateModified": "2026-12-10",
         "inLanguage": "en",
         "breadcrumb": {
           "@id": "https://jummatime.com/jumma-in-masjid.html#breadcrumb"
@@ -161,7 +166,7 @@
           "@id": "https://jummatime.com/jumma-in-masjid.html#primaryimage"
         },
         "datePublished": "2026-05-14",
-        "dateModified": "2026-05-14"
+        "dateModified": "2026-12-10"
       },
       {
         "@type": "BreadcrumbList",
@@ -247,9 +252,10 @@
             different, and how to find the current Jumma time at a masjid near you.
           </p>
           <div class="btn-row">
-            <a class="btn btn--primary" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="im-hero" target="_blank" rel="noopener">Find masjid Jumma times</a>
-            <a class="btn btn--ghost" href="#inside">What happens inside</a>
+            <a class="btn btn--primary" href="https://jummatime.com/app/" data-webapp="im-hero">Find masjid Jummah times</a>
+            <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="im-hero" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" width="166" height="64" alt="Get it on Google Play" decoding="async" /></a>
           </div>
+          <p class="hero-note">Free, no ads. Works on iPhone, Android, and desktop. <a href="#inside">See what happens inside</a>.</p>
         </div>
         <aside class="jw" data-jummah-widget aria-label="Next Jummah countdown and masjid finder">
           <span class="jw__label">Next Jummah</span>
@@ -312,9 +318,12 @@
           add it.
         </p>
         <div class="btn-row" style="margin-top:1.2rem">
+          <a class="btn btn--primary" href="https://jummatime.com/app/" data-webapp="im-body">Open masjid finder</a>
           <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="im-body" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" width="166" height="64" alt="Get it on Google Play" decoding="async" /></a>
-          <a class="btn btn--ghost" href="/jumma-near-me.html">Find Jumma near me</a>
         </div>
+        <p class="source-note" style="margin-top:1rem">
+          Related guides: <a href="/jumma-near-me.html">Jummah near me</a> &middot; <a href="/what-time-is-jumma.html">What time is Jummah?</a> &middot; <a href="/jumma-while-traveling.html">Jummah while traveling</a> &middot; <a href="/for-masjids.html">For masjids &amp; timekeepers</a>.
+        </p>
       </div>
     </section>
 
@@ -346,8 +355,8 @@
           <h2>Find Jummah at a masjid near you.</h2>
           <p>Install JummaTime and see current Friday prayer times at masjids around you.</p>
           <div class="btn-row">
+            <a class="btn btn--brass" href="https://jummatime.com/app/" data-webapp="im-footer">Use the web app</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="im-footer" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" width="166" height="64" alt="Get it on Google Play" decoding="async" /></a>
-            <a class="btn btn--ghost" style="color:var(--paper-2);border-color:var(--green-3)" href="https://takbeertime.com/" target="_blank" rel="noopener">Use the web app</a>
           </div>
         </div>
       </div>
@@ -369,13 +378,18 @@
       </div>
       <div>
         <h4>Cities</h4>
-        <div id="footer-cities"><!--FOOTERCITIES--><a href="/jumma-time/london.html">Jummah time in London</a><a href="/jumma-time/birmingham.html">Jummah time in Birmingham</a><a href="/jumma-time/manchester.html">Jummah time in Manchester</a><a href="/jumma-time/new-york.html">Jummah time in New York City</a><a href="/jumma-time/chicago.html">Jummah time in Chicago</a><a href="/jumma-time/houston.html">Jummah time in Houston</a><a href="/jumma-time/los-angeles.html">Jummah time in Los Angeles</a><a href="/jumma-time/toronto.html">Jummah time in Toronto</a><!--/FOOTERCITIES--></div>
+        <div id="footer-cities"><!--FOOTERCITIES--><a href="/jumma-time/london.html">Jummah time in London</a><a href="/jumma-time/karachi.html">Jummah time in Karachi</a><a href="/jumma-time/lahore.html">Jummah time in Lahore</a><a href="/jumma-time/chicago.html">Jummah time in Chicago</a><a href="/jumma-time/berlin.html">Jummah time in Berlin</a><a href="/jumma-time/montreal.html">Jummah time in Montreal</a><a href="/jumma-time/new-york.html">Jummah time in New York City</a><a href="/jumma-time/paris.html">Jummah time in Paris</a><!--/FOOTERCITIES--></div>
       </div>
       <div>
         <h4>App</h4>
         <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="footer-link" target="_blank" rel="noopener">Install on Android</a>
-        <a href="https://takbeertime.com/" target="_blank" rel="noopener">Use the web app</a>
+        <a href="https://jummatime.com/app/" data-webapp="footer-link">Use the web app</a>
         <a href="/for-masjids.html">For masjids &amp; timekeepers</a>
+        <a href="/privacy.html">Privacy policy</a>
+      </div>
+      <div>
+        <h4>Languages</h4>
+        <div class="language-links"><!--LANGLINKS--><a href="/jumma-in-masjid.html">English</a><a href="/ar/jumma-in-masjid.html">العربية</a><a href="/bn/jumma-in-masjid.html">বাংলা</a><a href="/fa/jumma-in-masjid.html">فارسی</a><a href="/fr/jumma-in-masjid.html">Français</a><a href="/hi/jumma-in-masjid.html">हिन्दी</a><a href="/id/jumma-in-masjid.html">Bahasa Indonesia</a><a href="/ms/jumma-in-masjid.html">Bahasa Melayu</a><a href="/tr/jumma-in-masjid.html">Türkçe</a><a href="/ur/jumma-in-masjid.html">اردو</a><!--/LANGLINKS--></div>
       </div>
     </div>
     <div class="wrap site-footer__legal">

@@ -96,7 +96,7 @@ p { color: var(--ink-2); }
 .btn--brass:hover { background: var(--brass-2); }
 .btn--ghost { background: transparent; color: var(--green); border-color: var(--paper-3); }
 .btn--ghost:hover { border-color: var(--green-3); background: var(--paper-2); }
-.btn-row { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
 
 /* ---- Hero ---- */
 .hero { padding: clamp(2.4rem, 7vw, 4.6rem) 0 clamp(2rem, 5vw, 3.4rem); }
@@ -167,7 +167,7 @@ section { padding: clamp(2.2rem, 5vw, 3.6rem) 0; }
 }
 .time-table th,
 .time-table td {
-  text-align: left;
+  text-align: start;
   vertical-align: top;
   padding: 0.8rem 0.9rem;
   border-bottom: var(--rule);
@@ -203,7 +203,52 @@ section { padding: clamp(2.2rem, 5vw, 3.6rem) 0; }
   padding: 0.8rem 1rem; text-decoration: none; color: var(--green-2); font-weight: 600;
 }
 .city-link:hover { border-color: var(--brass); background: var(--paper); }
-.city-link span { color: var(--ink-4); font-weight: 400; font-size: 0.85rem; }
+.city-link[hidden] { display: none; }
+.city-link span { color: var(--ink-3); font-weight: 400; font-size: 0.85rem; }
+.city-link__badge {
+  display: inline-block;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 600;
+  font-size: 0.76rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+.city-filter {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.city-filter__input {
+  width: 100%;
+  max-width: 24rem;
+  padding: 0.7rem 0.95rem;
+  font-family: var(--ui);
+  font-size: 0.98rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--paper-3);
+  border-radius: var(--radius-sm);
+}
+.city-filter__input:focus {
+  outline: 2px solid var(--green-3);
+  outline-offset: 1px;
+  border-color: var(--green-3);
+}
+.city-filter__empty {
+  margin-top: 1rem;
+  padding: 1rem 1.2rem;
+  background: var(--paper-2);
+  border: var(--rule);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+.city-filter__empty[hidden] { display: none; }
 
 /* ---- FAQ ---- */
 .faq details {
@@ -309,9 +354,13 @@ html[dir="rtl"] .btn-row,
 html[dir="rtl"] .site-footer__grid {
   direction: rtl;
 }
-html[dir="rtl"] .quick-answer {
+html[dir="rtl"] .quick-answer,
+html[dir="rtl"] .answer-strip {
   border-left: 1px solid #cdddd0;
   border-right: 5px solid var(--green-3);
+}
+html[dir="rtl"] .answer-strip {
+  border-left-color: var(--paper-3);
 }
 html[dir="rtl"] .faq summary::before {
   margin-right: 0;

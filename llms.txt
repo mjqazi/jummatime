@@ -28,9 +28,23 @@
 
 ## City guides
 
-City-specific guides to finding Jumma time live under https://jummatime.com/jumma-time/ —
-including London, Birmingham, Manchester, New York City, Chicago, Houston, Los Angeles,
-Toronto, Dubai, Sydney, Singapore, and Kuala Lumpur.
+Indexable city guides live under https://jummatime.com/jumma-time/ for cities with
+community-posted masjid Jummah times or curated local guides:
+
+- Cities with community-posted masjid times (22): London, Birmingham, Manchester, Leeds,
+  New York City, Chicago, Houston, Montreal, Karachi, Lahore, Faisalabad, Rawalpindi,
+  Amsterdam, Rotterdam, Berlin, Paris, Marseille, Madrid, Barcelona, Zurich, Brisbane,
+  and Saint Petersburg.
+- Curated city guides (6): Los Angeles, Toronto, Dubai, Sydney, Singapore, and Kuala Lumpur.
+- Direct city search in the web app: `https://jummatime.com/app/?city=<City>` (for example,
+  `https://jummatime.com/app/?city=London`).
+
+## Languages
+
+Jumma Time publishes localized homepages, guides, and city pages in 10 languages:
+English (`/`), Arabic (`/ar/`), Bengali (`/bn/`), Persian (`/fa/`), French (`/fr/`),
+Hindi (`/hi/`), Indonesian (`/id/`), Malay (`/ms/`), Turkish (`/tr/`), and Urdu (`/ur/`).
+The web app also accepts `?lang=<code>` (for example, `https://jummatime.com/app/?city=Karachi&lang=ur`).
 
 ## Structured data and verification
 
