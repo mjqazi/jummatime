@@ -241,6 +241,8 @@ window.i18n = (() => {
     'dir.searchPh': 'Search masjid, city, or Jummah time…',
     'dir.empty': 'Nothing to show here.',
     'dir.emptyLocate': 'Find masjids near you →',
+    'dir.loadError': "Couldn't reach JummaTime just now. Check your connection.",
+    'dir.loadRetry': 'Try again →',
 
     'map.title': 'Masjids near you',
     'map.addBtn': 'Add a masjid',

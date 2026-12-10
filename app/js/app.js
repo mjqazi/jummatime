@@ -200,6 +200,7 @@
     wireNativeScanNotice();
     wirePermissionRevocationBanner();
     wireAuthExpired();
+    wireLoadRetry();
     renderQazaSummary();
 
     await loadProfile();
@@ -994,23 +995,62 @@
     } catch { view.favorites = []; }
   }
 
-  async function loadInitialList() {
-    try {
-      // Small preview only — this list is unfiltered (no geo context yet),
-      // so 50 entries is mostly noise to a user who hasn't tapped "Find
-      // masjids near me". Show ~10 as a directory teaser; the locate flow
-      // replaces this with the real geo-bounded set.
-      const res = await api.listMosques({ limit: 10 });
-      // Hide automated-test fixtures (e.g. "E2E Test Masjid …") that
-      // leak from the test DB into the user-visible list.
-      view.nearby = (res.data || []).filter(m => !R.isTestFixture(m));
-      directoryListGeneration.nearby++;
-      panLoadedNearbyIds.clear();
-      renderActivePanel();
-      hydrateDirectoryTimings(view.nearby);
-    } catch (err) {
-      toast(`Couldn't load masjids: ${err.message}`);
+  // A brief network or server hiccup on the very first request used to
+  // leave a bare "Nothing to show here." with no way forward. Retry a
+  // couple of times quietly, and if it still fails say so plainly with a
+  // "Try again" button (it also retries by itself when the device comes
+  // back online).
+  async function loadInitialList({ attempts = 3 } = {}) {
+    let lastErr = null;
+    for (let i = 0; i < attempts; i++) {
+      try {
+        // Small preview only — this list is unfiltered (no geo context yet),
+        // so 50 entries is mostly noise to a user who hasn't tapped "Find
+        // masjids near me". Show ~10 as a directory teaser; the locate flow
+        // replaces this with the real geo-bounded set.
+        const res = await api.listMosques({ limit: 10 });
+        // A locate or search that finished while we were retrying wins.
+        if (view.nearby.length && view.initialLoadFailed !== true && i > 0) return true;
+        // Hide automated-test fixtures (e.g. "E2E Test Masjid …") that
+        // leak from the test DB into the user-visible list.
+        view.nearby = (res.data || []).filter(m => !R.isTestFixture(m));
+        view.initialLoadFailed = false;
+        directoryListGeneration.nearby++;
+        panLoadedNearbyIds.clear();
+        renderActivePanel();
+        hydrateDirectoryTimings(view.nearby);
+        return true;
+      } catch (err) {
+        lastErr = err;
+        // A 4xx is a real answer, not a hiccup: retrying won't change it.
+        if (err?.status >= 400 && err?.status < 500) break;
+        if (i < attempts - 1) await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+      }
     }
+    console.warn('Could not load the masjid list', lastErr);
+    if (!view.nearby.length) {
+      view.initialLoadFailed = true;
+      renderActivePanel();
+    }
+    return false;
+  }
+
+  function wireLoadRetry() {
+    let busy = false;
+    const retry = async () => {
+      if (busy || !view.initialLoadFailed || view.nearby.length) return;
+      busy = true;
+      const btn = $('#load-retry');
+      if (btn) btn.disabled = true;
+      try {
+        if (await loadInitialList({ attempts: 2 })) hydrateDefaultMosque();
+      } finally {
+        busy = false;
+        if (btn) btn.disabled = false;
+      }
+    };
+    $('#load-retry')?.addEventListener('click', retry);
+    window.addEventListener('online', retry);
   }
 
   // After mosques + profile are loaded, find the user's default and use it
@@ -3224,6 +3264,7 @@
     try {
       const mosques = await api.getNearbyMosques(lat, lng, 25);
       view.nearby = mosques.filter(m => !R.isTestFixture(m));
+      view.initialLoadFailed = false;
       directoryListGeneration.nearby++;
       panLoadedNearbyIds.clear();
       renderActivePanel();
@@ -3247,7 +3288,13 @@
     target.innerHTML = '';
     filtered.forEach(m => target.appendChild(makeCard(m)));
 
-    $('#empty-state').hidden = filtered.length > 0;
+    // The first load failed and nothing has replaced it: say so, instead
+    // of the generic "Nothing to show here."
+    const loadFailed = view.initialLoadFailed === true && !filtered.length
+      && view.activeTab !== 'favorites' && view.searchResults === null && !view.filter;
+    const loadError = $('#load-error');
+    if (loadError) loadError.hidden = !loadFailed;
+    $('#empty-state').hidden = filtered.length > 0 || loadFailed;
   }
 
   function makeCard(m) {
@@ -3420,6 +3467,7 @@
             }
             // Drop e2e test fixtures that share the same DB.
             view.nearby = mosques.filter(m => !R.isTestFixture(m));
+            view.initialLoadFailed = false;
             directoryListGeneration.nearby++;
             panLoadedNearbyIds.clear();
             switchTab('nearby');
