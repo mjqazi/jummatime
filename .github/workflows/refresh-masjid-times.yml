@@ -1,0 +1,94 @@
+name: Refresh masjid times weekly
+
+# Every Thursday, before Friday starts anywhere, fetch the latest
+# community-posted Jummah times from the Takbeer Time API, rebuild the
+# site, and publish it by pushing to `live` (GitHub Pages serves `live`)
+# and `main`.
+#
+# Why weekly: city pages show when times were last checked, and the build
+# keeps only times inside each city's real Jummah window for the day it
+# runs, which moves with the seasons and daylight saving.
+#
+# Safety: this must never change app/ (a push to live that changes app/
+# releases the Android app). The run fails before pushing if it does.
+
+on:
+  schedule:
+    - cron: "0 15 * * 4" # Thursday 15:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-masjid-times
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: live
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The build reads pages with jsdom from app/node_modules.
+      - name: Install build dependencies
+        working-directory: app
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+        run: npm ci --no-audit --no-fund
+
+      - name: Fetch masjid times
+        run: node scripts/fetch-masjid-times.js
+
+      - name: Build the site
+        run: node scripts/build.js
+
+      - name: Check what changed
+        id: diff
+        run: |
+          set -euo pipefail
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --cached --name-only | grep -q '^app/'; then
+            echo "::error::The refresh changed files under app/. Pushing would release the Android app, so nothing was published."
+            git diff --cached --name-only | grep '^app/'
+            exit 1
+          fi
+          git diff --cached --stat | tail -n 5
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BEFORE="$(git rev-parse HEAD)"
+          git commit -q -m "Weekly masjid times refresh ($(date -u +%Y-%m-%d))"
+          git push origin HEAD:live
+          # Keep main in step when it has nothing of its own.
+          git push origin HEAD:main || echo "::warning::main has commits that live does not; it was not updated."
+          echo "BEFORE=$BEFORE" >> "$GITHUB_ENV"
+          {
+            echo "## Published"
+            git diff --stat "$BEFORE" HEAD | tail -n 1
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wait for the Pages deploy
+        if: steps.diff.outputs.changed == 'true'
+        run: sleep 120
+
+      - name: Notify IndexNow
+        if: steps.diff.outputs.changed == 'true'
+        run: node scripts/indexnow.js "$BEFORE" HEAD

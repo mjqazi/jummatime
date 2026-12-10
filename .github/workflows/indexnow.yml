@@ -1,0 +1,47 @@
+name: Notify IndexNow
+
+# After a push to `live` (the branch GitHub Pages serves), send the pages
+# that changed to IndexNow so Bing and other engines recrawl them soon.
+# The weekly refresh workflow sends its own changes, because a push made
+# with GITHUB_TOKEN does not start this workflow.
+
+on:
+  push:
+    branches: [live]
+    paths:
+      - "**/*.html"
+      - "sitemap.xml"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Send every indexable page, not just the last push"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Give GitHub Pages time to publish before engines fetch the pages.
+      - name: Wait for the Pages deploy
+        run: sleep 120
+
+      - name: Send changed pages
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          ALL: ${{ inputs.all }}
+        run: |
+          if [ "$ALL" = "true" ] || [ -z "$BEFORE" ]; then
+            node scripts/indexnow.js --all
+          else
+            node scripts/indexnow.js "$BEFORE" "$AFTER"
+          fi
