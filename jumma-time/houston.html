@@ -59,7 +59,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <link rel="stylesheet" href="/css/jummatime.css?v=5" />
   <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
@@ -322,10 +322,10 @@
           <p class="answer-strip__meta"><span>Community-posted · checked <time datetime="2026-12-10">10 Dec 2026</time></span><a class="answer-strip__more" href="#masjids">Details</a></p>
         </div>
           <div class="btn-row">
-            <a class="btn btn--primary" href="https://jummatime.com/app/?city=Houston" data-webapp="city-hero" data-city="houston">Search Houston masjids</a>
+            <a class="btn btn--primary" href="https://jummatime.com/app/?city=Houston" data-webapp="city-hero" data-city="houston">See all Houston masjids</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="city-hero" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" width="166" height="64" alt="Get it on Google Play" decoding="async" /></a>
           </div>
-          <p class="hero-note">Free, no ads. Works on iPhone, Android, and desktop. Times are posted by local worshippers and masjid timekeepers; confirm before you set out.</p>
+          <p class="hero-note">Free, no ads. Get a reminder before the khutbah. Times are posted by local worshippers and masjid timekeepers; confirm before you set out.</p>
         </div>
         <aside class="jw" data-jummah-widget data-jw-city="Houston" aria-label="Next Jummah countdown and masjid finder">
           <span class="jw__label">Next Jummah</span>
@@ -399,6 +399,9 @@
           Times last checked <time datetime="2026-12-10">10 Dec 2026</time>.
           Run a masjid in Houston? <a href="/for-masjids.html">Publish or update your Jummah time for free</a> so travelers and locals see the right schedule.
         </p>
+        <p class="update-ask"><strong>Time wrong, or your masjid missing?</strong>
+          <a href="https://jummatime.com/app/?city=Houston" data-webapp="city-update-time" data-city="houston">Update it in JummaTime</a>.
+          Snap the timetable board or type the time; it takes about a minute.</p>
         <div class="btn-row" style="margin-top:1.2rem">
           <a class="btn btn--primary" href="https://jummatime.com/app/?city=Houston" data-webapp="city-masjids" data-city="houston">Find every masjid in Houston</a>
           <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="city-masjids" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" width="166" height="64" alt="Get it on Google Play" decoding="async" /></a>
@@ -427,19 +430,23 @@
       </div>
     </section>
 
-    <section class="section-tight">
+    <section class="section-tight" id="get-the-app">
       <div class="wrap">
         <div class="cta-band">
-          <p class="eyebrow" style="color:var(--brass-soft)">Don't miss the first takbeer</p>
-          <h2>Find your next Jummah in Houston.</h2>
-          <p>Open JummaTime on the web or install the free Android app to compare nearby masjids and set Friday reminders.</p>
+          <p class="eyebrow" style="color:var(--brass-soft)">Free app · no ads · no sign-up to browse</p>
+          <h2>Never miss Jummah in Houston again.</h2>
+          <ul class="cta-band__perks">
+            <li>A reminder before the khutbah, every Friday</li>
+            <li>Jummah and daily jamat times at masjids around you</li>
+            <li>Every Jummah session listed, so you can pick one you can reach</li>
+            <li>Directions to the masjid in one tap</li>
+          </ul>
           <div class="btn-row">
-            <a class="btn btn--brass" href="https://jummatime.com/app/?city=Houston" data-webapp="city-footer" data-city="houston">Open Houston in web app</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="city-footer" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" width="166" height="64" alt="Get it on Google Play" decoding="async" /></a>
+            <a class="btn btn--brass" href="https://jummatime.com/app/?city=Houston" data-webapp="city-footer" data-city="houston">Open in your browser</a>
           </div>
-          <p style="margin-top:1rem;font-size:0.9rem;color:#b9c9bd">
-            Already use it? <a style="color:var(--brass-soft)" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="review" target="_blank" rel="noopener">Leave a review</a> so more travelers find it.
-          </p>
+          <p class="cta-band__small">On iPhone? Open it in Safari, tap Share, then <em>Add to Home Screen</em>.
+            Already use it? <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="review" target="_blank" rel="noopener">Leave a review</a> so more people find it.</p>
         </div>
       </div>
     </section>

@@ -39,7 +39,7 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <link rel="stylesheet" href="/css/jummatime.css?v=5" />
   <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
@@ -259,15 +259,14 @@
           <p class="eyebrow">Bangladesh</p>
           <h1>Jummah time in <span class="accent">Dhaka</span></h1>
           <p class="hero__lead">
-            Need Jumma or Friday prayer in Dhaka? Compare nearby masjids and community-posted
-            Jummah times so you can reach a congregation on time.
+            No one has posted a Jummah time for Dhaka yet. Know when your masjid holds Jummah?
+            Add it in about a minute and help every traveler who searches after you.
           </p>
-          
           <div class="btn-row">
-            <a class="btn btn--primary" href="https://jummatime.com/app/?city=Dhaka" data-webapp="city-hero" data-city="dhaka">Search Dhaka masjids</a>
+            <a class="btn btn--primary" href="https://jummatime.com/app/?city=Dhaka" data-webapp="city-hero-add" data-city="dhaka">Add a Jummah time</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="city-hero" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" width="166" height="64" alt="Get it on Google Play" decoding="async" /></a>
           </div>
-          <p class="hero-note">Free, no ads. Works on iPhone, Android, and desktop. Times are posted by local worshippers and masjid timekeepers; confirm before you set out.</p>
+          <p class="hero-note">Free, no ads. Works on iPhone, Android, and desktop. <a href="#add-time">How it works</a></p>
         </div>
         <aside class="jw" data-jummah-widget data-jw-city="Dhaka" aria-label="Next Jummah countdown and masjid finder">
           <span class="jw__label">Next Jummah</span>
@@ -284,7 +283,25 @@
         </aside>
       </div>
     </section>
-
+<section class="section-tight" id="add-time">
+      <div class="wrap">
+        <div class="add-time">
+          <p class="eyebrow">No Jummah times posted yet</p>
+          <h2>Be the first to post Jummah time in Dhaka</h2>
+          <p>Nobody has added a Jummah time for Dhaka yet. If you pray Jummah here, add your masjid's time.
+          It takes about a minute, it's free, and every traveler who searches after you will find it.</p>
+          <ol class="add-time__steps">
+            <li><strong>Open JummaTime</strong> and search for Dhaka.</li>
+            <li><strong>Pick your masjid</strong>, or tap <em>Add a masjid</em> if it isn't listed.</li>
+            <li><strong>Snap the timetable board</strong> or type the Jummah time yourself.</li>
+          </ol>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="https://jummatime.com/app/?city=Dhaka" data-webapp="city-add-time" data-city="dhaka">Add a Jummah time</a>
+            <a class="btn btn--ghost" href="/for-masjids.html">I run a masjid</a>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="section-tight">
       <div class="wrap">
         <div class="quick-answer">
@@ -352,19 +369,23 @@
       </div>
     </section>
 
-    <section class="section-tight">
+    <section class="section-tight" id="get-the-app">
       <div class="wrap">
         <div class="cta-band">
-          <p class="eyebrow" style="color:var(--brass-soft)">Don't miss the first takbeer</p>
-          <h2>Find your next Jummah in Dhaka.</h2>
-          <p>Open JummaTime on the web or install the free Android app to compare nearby masjids and set Friday reminders.</p>
+          <p class="eyebrow" style="color:var(--brass-soft)">Free app · no ads · no sign-up to browse</p>
+          <h2>Never miss Jummah in Dhaka again.</h2>
+          <ul class="cta-band__perks">
+            <li>A reminder before the khutbah, every Friday</li>
+            <li>Jummah and daily jamat times at masjids around you</li>
+            <li>Every Jummah session listed, so you can pick one you can reach</li>
+            <li>Directions to the masjid in one tap</li>
+          </ul>
           <div class="btn-row">
-            <a class="btn btn--brass" href="https://jummatime.com/app/?city=Dhaka" data-webapp="city-footer" data-city="dhaka">Open Dhaka in web app</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="city-footer" target="_blank" rel="noopener"><img src="/assets/badges/google-play-en.png" width="166" height="64" alt="Get it on Google Play" decoding="async" /></a>
+            <a class="btn btn--brass" href="https://jummatime.com/app/?city=Dhaka" data-webapp="city-footer" data-city="dhaka">Open in your browser</a>
           </div>
-          <p style="margin-top:1rem;font-size:0.9rem;color:#b9c9bd">
-            Already use it? <a style="color:var(--brass-soft)" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="review" target="_blank" rel="noopener">Leave a review</a> so more travelers find it.
-          </p>
+          <p class="cta-band__small">On iPhone? Open it in Safari, tap Share, then <em>Add to Home Screen</em>.
+            Already use it? <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="review" target="_blank" rel="noopener">Leave a review</a> so more people find it.</p>
         </div>
       </div>
     </section>
