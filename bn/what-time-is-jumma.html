@@ -29,6 +29,15 @@
   <meta name="application-name" content="Jumma Time" />
   <meta name="google-play-app" content="app-id=com.jummatime.android" />
   <meta property="og:locale" content="bn_BD" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:locale:alternate" content="ar_SA" />
+  <meta property="og:locale:alternate" content="fa_IR" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="og:locale:alternate" content="hi_IN" />
+  <meta property="og:locale:alternate" content="id_ID" />
+  <meta property="og:locale:alternate" content="ms_MY" />
+  <meta property="og:locale:alternate" content="tr_TR" />
+  <meta property="og:locale:alternate" content="ur_PK" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Jumma Time" />
   <meta property="og:title" content="জুমার সময় কখন? Jummah সময় ব্যাখ্যা" />
@@ -50,8 +59,8 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=3" />
-  <script src="/js/jummatime.js" defer></script>
+  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
   <script>
@@ -110,6 +119,11 @@
       ],
       "publisher": {
         "@id": "https://jummatime.com/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://jummatime.com/app/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
       },
       "hasPart": [
         {
@@ -212,6 +226,11 @@
     </div>
   </header>
   <main id="main">
+    <div class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/bn/">Jumma Time হোম</a> &rsaquo; জুমার সময় কখন?
+      </nav>
+    </div>
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
@@ -219,8 +238,8 @@
           <h1>জুমার সময় কখন?</h1>
           <p class="hero__lead">সব মসজিদের জন্য এক সময় নেই। জুমার নামাজ দুপুরের পরে হয়, কিন্তু জামাতের সময় প্রতিটি মসজিদ নিজে ঠিক করে।</p>
           <div class="btn-row">
+            <a class="btn btn--primary" href="https://jummatime.com/app/?lang=bn" data-webapp="what-bn">ওয়েব অ্যাপ ব্যবহার করুন</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="what-bn" target="_blank" rel="noopener"><img src="/assets/badges/google-play-bn.png" width="166" height="64" alt="Google Play থেকে ডাউনলোড করুন" decoding="async" /></a>
-            <a class="btn btn--ghost" href="/bn/jumma-near-me.html">আমার কাছে জুমার নামাজ</a>
           </div>
         </div>
         <aside class="jw" data-jummah-widget data-jw-locale="bn" data-jw-status-opening="মসজিদ খোঁজার পাতা খোলা হচ্ছে..." data-jw-status-finding="আপনার কাছের মসজিদ খোঁজা হচ্ছে..." data-jw-status-location-off="লোকেশন বন্ধ - তবু মসজিদ খোঁজার পাতা খোলা হচ্ছে।" aria-label="পরবর্তী জুমা">
@@ -253,8 +272,8 @@
         <h2>মসজিদ-নির্দিষ্ট সময় কেন জরুরি</h2>
         <p>মানচিত্র মসজিদের অবস্থান দেখায়, কিন্তু খুতবা কখন শুরু হবে তা সব সময় দেখায় না। জুমার সময় জোহরের সাথে বদলায় এবং মসজিদভেদে আলাদা হয়।</p>
         <div class="btn-row" style="margin-top:1.2rem">
+          <a class="btn btn--primary" href="https://jummatime.com/app/?lang=bn" data-webapp="what-body-bn">ওয়েব অ্যাপ ব্যবহার করুন</a>
           <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="what-body-bn" target="_blank" rel="noopener"><img src="/assets/badges/google-play-bn.png" width="166" height="64" alt="Google Play থেকে ডাউনলোড করুন" decoding="async" /></a>
-          <a class="btn btn--ghost" href="https://jummatime.com/app/" target="_blank" rel="noopener">ওয়েব অ্যাপ ব্যবহার করুন</a>
         </div>
       </div>
     </section>
@@ -276,12 +295,12 @@
       </div>
       <div>
         <h4>শহর</h4>
-        <div><a href="/bn/jumma-time/london.html">London-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/birmingham.html">Birmingham-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/manchester.html">Manchester-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/new-york.html">New York City-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/chicago.html">Chicago-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/houston.html">Houston-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/los-angeles.html">Los Angeles-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/toronto.html">Toronto-এ জুমা / Jummah সময়</a></div>
+        <div><a href="/bn/jumma-time/london.html">London-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/karachi.html">Karachi-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/lahore.html">Lahore-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/chicago.html">Chicago-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/berlin.html">Berlin-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/montreal.html">Montreal-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/new-york.html">New York City-এ জুমা / Jummah সময়</a><a href="/bn/jumma-time/paris.html">Paris-এ জুমা / Jummah সময়</a></div>
       </div>
       <div>
         <h4>অ্যাপ</h4>
         <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="footer-bn" target="_blank" rel="noopener">ফ্রি অ্যাপ ইনস্টল করুন</a>
-        <a href="https://jummatime.com/app/" target="_blank" rel="noopener">ওয়েব অ্যাপ ব্যবহার করুন</a>
+        <a href="https://jummatime.com/app/?lang=bn" data-webapp="footer-bn">ওয়েব অ্যাপ ব্যবহার করুন</a>
         <a href="/bn/for-masjids.html">মসজিদের জন্য</a>
       </div>
       <div>

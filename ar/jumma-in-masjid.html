@@ -28,7 +28,16 @@
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="application-name" content="Jumma Time" />
   <meta name="google-play-app" content="app-id=com.jummatime.android" />
-  <meta property="og:locale" content="ar_AR" />
+  <meta property="og:locale" content="ar_SA" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:locale:alternate" content="bn_BD" />
+  <meta property="og:locale:alternate" content="fa_IR" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="og:locale:alternate" content="hi_IN" />
+  <meta property="og:locale:alternate" content="id_ID" />
+  <meta property="og:locale:alternate" content="ms_MY" />
+  <meta property="og:locale:alternate" content="tr_TR" />
+  <meta property="og:locale:alternate" content="ur_PK" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Jumma Time" />
   <meta property="og:title" content="الجمعة في المسجد: اعرف أوقات صلاة الجمعة" />
@@ -50,8 +59,8 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=3" />
-  <script src="/js/jummatime.js" defer></script>
+  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
   <script>
@@ -110,6 +119,11 @@
       ],
       "publisher": {
         "@id": "https://jummatime.com/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://jummatime.com/app/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
       },
       "hasPart": [
         {
@@ -212,6 +226,11 @@
     </div>
   </header>
   <main id="main">
+    <div class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/ar/">الصفحة الرئيسية لـ Jumma Time</a> &rsaquo; صلاة الجمعة في المسجد
+      </nav>
+    </div>
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
@@ -219,8 +238,8 @@
           <h1>صلاة الجمعة في المسجد</h1>
           <p class="hero__lead">ما الذي يحدث في صلاة الجمعة، ولماذا يختلف وقت كل مسجد، وكيف تجد الوقت الحالي بالقرب منك.</p>
           <div class="btn-row">
+            <a class="btn btn--primary" href="https://jummatime.com/app/?lang=ar" data-webapp="masjid-ar">استخدم تطبيق الويب</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="masjid-ar" target="_blank" rel="noopener"><img src="/assets/badges/google-play-ar.png" width="166" height="64" alt="احصل عليه من Google Play" decoding="async" /></a>
-            <a class="btn btn--ghost" href="/ar/jumma-near-me.html">صلاة الجمعة بالقرب مني</a>
           </div>
         </div>
         <aside class="jw" data-jummah-widget data-jw-locale="ar" data-jw-status-opening="جاري فتح أداة البحث عن المساجد..." data-jw-status-finding="جارٍ البحث عن مساجد قريبة..." data-jw-status-location-off="الموقع غير مفعّل - سيتم فتح أداة البحث عن المساجد." aria-label="الجمعة القادمة">
@@ -253,8 +272,8 @@
         <h2>لماذا يهم وقت المسجد نفسه</h2>
         <p>الخريطة تخبرك بمكان المسجد، لكنها لا تخبرك دائماً متى تبدأ خطبة الجمعة. تتحرك أوقات صلاة الجمعة مع وقت الظهر وتختلف بين المساجد، وبعض المساجد الكبيرة تقيم أكثر من جماعة.</p>
         <div class="btn-row" style="margin-top:1.2rem">
+          <a class="btn btn--primary" href="https://jummatime.com/app/?lang=ar" data-webapp="masjid-body-ar">استخدم تطبيق الويب</a>
           <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="masjid-body-ar" target="_blank" rel="noopener"><img src="/assets/badges/google-play-ar.png" width="166" height="64" alt="احصل عليه من Google Play" decoding="async" /></a>
-          <a class="btn btn--ghost" href="https://jummatime.com/app/" target="_blank" rel="noopener">استخدم تطبيق الويب</a>
         </div>
       </div>
     </section>
@@ -276,12 +295,12 @@
       </div>
       <div>
         <h4>المدن</h4>
-        <div><a href="/ar/jumma-time/london.html">أوقات صلاة الجمعة / Jummah في London</a><a href="/ar/jumma-time/birmingham.html">أوقات صلاة الجمعة / Jummah في Birmingham</a><a href="/ar/jumma-time/manchester.html">أوقات صلاة الجمعة / Jummah في Manchester</a><a href="/ar/jumma-time/new-york.html">أوقات صلاة الجمعة / Jummah في New York City</a><a href="/ar/jumma-time/chicago.html">أوقات صلاة الجمعة / Jummah في Chicago</a><a href="/ar/jumma-time/houston.html">أوقات صلاة الجمعة / Jummah في Houston</a><a href="/ar/jumma-time/los-angeles.html">أوقات صلاة الجمعة / Jummah في Los Angeles</a><a href="/ar/jumma-time/toronto.html">أوقات صلاة الجمعة / Jummah في Toronto</a></div>
+        <div><a href="/ar/jumma-time/london.html">أوقات صلاة الجمعة / Jummah في London</a><a href="/ar/jumma-time/karachi.html">أوقات صلاة الجمعة / Jummah في Karachi</a><a href="/ar/jumma-time/lahore.html">أوقات صلاة الجمعة / Jummah في Lahore</a><a href="/ar/jumma-time/chicago.html">أوقات صلاة الجمعة / Jummah في Chicago</a><a href="/ar/jumma-time/berlin.html">أوقات صلاة الجمعة / Jummah في Berlin</a><a href="/ar/jumma-time/montreal.html">أوقات صلاة الجمعة / Jummah في Montreal</a><a href="/ar/jumma-time/new-york.html">أوقات صلاة الجمعة / Jummah في New York City</a><a href="/ar/jumma-time/paris.html">أوقات صلاة الجمعة / Jummah في Paris</a></div>
       </div>
       <div>
         <h4>التطبيق</h4>
         <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="footer-ar" target="_blank" rel="noopener">حمّل التطبيق المجاني</a>
-        <a href="https://jummatime.com/app/" target="_blank" rel="noopener">استخدم تطبيق الويب</a>
+        <a href="https://jummatime.com/app/?lang=ar" data-webapp="footer-ar">استخدم تطبيق الويب</a>
         <a href="/ar/for-masjids.html">للمساجد</a>
       </div>
       <div>

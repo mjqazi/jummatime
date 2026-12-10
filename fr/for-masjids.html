@@ -29,6 +29,15 @@
   <meta name="application-name" content="Jumma Time" />
   <meta name="google-play-app" content="app-id=com.jummatime.android" />
   <meta property="og:locale" content="fr_FR" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:locale:alternate" content="ar_SA" />
+  <meta property="og:locale:alternate" content="bn_BD" />
+  <meta property="og:locale:alternate" content="fa_IR" />
+  <meta property="og:locale:alternate" content="hi_IN" />
+  <meta property="og:locale:alternate" content="id_ID" />
+  <meta property="og:locale:alternate" content="ms_MY" />
+  <meta property="og:locale:alternate" content="tr_TR" />
+  <meta property="og:locale:alternate" content="ur_PK" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Jumma Time" />
   <meta property="og:title" content="Pour les mosquées : publiez vos horaires de Jumu'a et de prière" />
@@ -50,8 +59,8 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=3" />
-  <script src="/js/jummatime.js" defer></script>
+  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
   <script>
@@ -110,6 +119,11 @@
       ],
       "publisher": {
         "@id": "https://jummatime.com/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://jummatime.com/app/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
       },
       "hasPart": [
         {
@@ -212,6 +226,11 @@
     </div>
   </header>
   <main id="main">
+    <div class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/fr/">Accueil Jumma Time</a> &rsaquo; Publiez les horaires de Jumu'a et de prière de votre mosquée
+      </nav>
+    </div>
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
@@ -219,8 +238,8 @@
           <h1>Publiez les horaires de Jumu'a et de prière de votre mosquée</h1>
           <p class="hero__lead">Chaque semaine, voyageurs et nouveaux résidents cherchent Jumu'a près d'eux. Rendez votre horaire visible.</p>
           <div class="btn-row">
+            <a class="btn btn--primary" href="https://jummatime.com/app/?lang=fr" data-webapp="forMasjids-fr">Utiliser l'application web</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="forMasjids-fr" target="_blank" rel="noopener"><img src="/assets/badges/google-play-fr.png" width="166" height="64" alt="Disponible sur Google Play" decoding="async" /></a>
-            <a class="btn btn--ghost" href="/fr/jumma-near-me.html">Prière du vendredi près de moi</a>
           </div>
         </div>
         <aside class="jw" data-jummah-widget data-jw-locale="fr" data-jw-status-opening="Ouverture de la recherche de mosquées..." data-jw-status-finding="Recherche des mosquées à proximité..." data-jw-status-location-off="Localisation désactivée - ouverture de la recherche de mosquées." aria-label="Prochaine Jumu'a">
@@ -253,8 +272,8 @@
         <h2>Pourquoi l'horaire exact de la mosquée compte</h2>
         <p>Une carte indique où se trouve la mosquée, mais pas toujours l'heure de la khoutba. Les horaires changent avec Dhuhr et varient selon les mosquées.</p>
         <div class="btn-row" style="margin-top:1.2rem">
+          <a class="btn btn--primary" href="https://jummatime.com/app/?lang=fr" data-webapp="forMasjids-body-fr">Utiliser l'application web</a>
           <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="forMasjids-body-fr" target="_blank" rel="noopener"><img src="/assets/badges/google-play-fr.png" width="166" height="64" alt="Disponible sur Google Play" decoding="async" /></a>
-          <a class="btn btn--ghost" href="https://jummatime.com/app/" target="_blank" rel="noopener">Utiliser l'application web</a>
         </div>
       </div>
     </section>
@@ -276,12 +295,12 @@
       </div>
       <div>
         <h4>Villes</h4>
-        <div><a href="/fr/jumma-time/london.html">Horaire de Jumu'a / Jummah à London</a><a href="/fr/jumma-time/birmingham.html">Horaire de Jumu'a / Jummah à Birmingham</a><a href="/fr/jumma-time/manchester.html">Horaire de Jumu'a / Jummah à Manchester</a><a href="/fr/jumma-time/new-york.html">Horaire de Jumu'a / Jummah à New York City</a><a href="/fr/jumma-time/chicago.html">Horaire de Jumu'a / Jummah à Chicago</a><a href="/fr/jumma-time/houston.html">Horaire de Jumu'a / Jummah à Houston</a><a href="/fr/jumma-time/los-angeles.html">Horaire de Jumu'a / Jummah à Los Angeles</a><a href="/fr/jumma-time/toronto.html">Horaire de Jumu'a / Jummah à Toronto</a></div>
+        <div><a href="/fr/jumma-time/london.html">Horaire de Jumu'a / Jummah à London</a><a href="/fr/jumma-time/karachi.html">Horaire de Jumu'a / Jummah à Karachi</a><a href="/fr/jumma-time/lahore.html">Horaire de Jumu'a / Jummah à Lahore</a><a href="/fr/jumma-time/chicago.html">Horaire de Jumu'a / Jummah à Chicago</a><a href="/fr/jumma-time/berlin.html">Horaire de Jumu'a / Jummah à Berlin</a><a href="/fr/jumma-time/montreal.html">Horaire de Jumu'a / Jummah à Montreal</a><a href="/fr/jumma-time/new-york.html">Horaire de Jumu'a / Jummah à New York City</a><a href="/fr/jumma-time/paris.html">Horaire de Jumu'a / Jummah à Paris</a></div>
       </div>
       <div>
         <h4>Application</h4>
         <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="footer-fr" target="_blank" rel="noopener">Installer l'application gratuite</a>
-        <a href="https://jummatime.com/app/" target="_blank" rel="noopener">Utiliser l'application web</a>
+        <a href="https://jummatime.com/app/?lang=fr" data-webapp="footer-fr">Utiliser l'application web</a>
         <a href="/fr/for-masjids.html">Pour les mosquées</a>
       </div>
       <div>

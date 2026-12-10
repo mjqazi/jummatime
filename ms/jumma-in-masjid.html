@@ -29,6 +29,15 @@
   <meta name="application-name" content="Jumma Time" />
   <meta name="google-play-app" content="app-id=com.jummatime.android" />
   <meta property="og:locale" content="ms_MY" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:locale:alternate" content="ar_SA" />
+  <meta property="og:locale:alternate" content="bn_BD" />
+  <meta property="og:locale:alternate" content="fa_IR" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="og:locale:alternate" content="hi_IN" />
+  <meta property="og:locale:alternate" content="id_ID" />
+  <meta property="og:locale:alternate" content="tr_TR" />
+  <meta property="og:locale:alternate" content="ur_PK" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Jumma Time" />
   <meta property="og:title" content="Solat Jumaat di masjid: cari waktu solat Jumaat" />
@@ -50,8 +59,8 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=3" />
-  <script src="/js/jummatime.js" defer></script>
+  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
   <script>
@@ -110,6 +119,11 @@
       ],
       "publisher": {
         "@id": "https://jummatime.com/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://jummatime.com/app/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
       },
       "hasPart": [
         {
@@ -212,6 +226,11 @@
     </div>
   </header>
   <main id="main">
+    <div class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/ms/">Laman utama Jumma Time</a> &rsaquo; Solat Jumaat di masjid
+      </nav>
+    </div>
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
@@ -219,8 +238,8 @@
           <h1>Solat Jumaat di masjid</h1>
           <p class="hero__lead">Apa yang berlaku ketika solat Jumaat, mengapa setiap masjid berbeza waktu, dan cara mencari waktu semasa.</p>
           <div class="btn-row">
+            <a class="btn btn--primary" href="https://jummatime.com/app/?lang=ms" data-webapp="masjid-ms">Guna aplikasi web</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="masjid-ms" target="_blank" rel="noopener"><img src="/assets/badges/google-play-ms.png" width="166" height="64" alt="Dapatkan di Google Play" decoding="async" /></a>
-            <a class="btn btn--ghost" href="/ms/jumma-near-me.html">Jumaat berdekatan</a>
           </div>
         </div>
         <aside class="jw" data-jummah-widget data-jw-locale="ms" data-jw-status-opening="Membuka carian masjid..." data-jw-status-finding="Mencari masjid berdekatan..." data-jw-status-location-off="Lokasi dimatikan - carian masjid tetap dibuka." aria-label="Jumaat seterusnya">
@@ -253,8 +272,8 @@
         <h2>Mengapa waktu khusus masjid penting</h2>
         <p>Peta menunjukkan lokasi masjid, tetapi tidak selalu menunjukkan bila khutbah bermula. Waktu Jumaat berubah mengikut Zohor dan berbeza antara masjid.</p>
         <div class="btn-row" style="margin-top:1.2rem">
+          <a class="btn btn--primary" href="https://jummatime.com/app/?lang=ms" data-webapp="masjid-body-ms">Guna aplikasi web</a>
           <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="masjid-body-ms" target="_blank" rel="noopener"><img src="/assets/badges/google-play-ms.png" width="166" height="64" alt="Dapatkan di Google Play" decoding="async" /></a>
-          <a class="btn btn--ghost" href="https://jummatime.com/app/" target="_blank" rel="noopener">Guna aplikasi web</a>
         </div>
       </div>
     </section>
@@ -276,12 +295,12 @@
       </div>
       <div>
         <h4>Bandar</h4>
-        <div><a href="/ms/jumma-time/london.html">Waktu Jumaat / Jummah di London</a><a href="/ms/jumma-time/birmingham.html">Waktu Jumaat / Jummah di Birmingham</a><a href="/ms/jumma-time/manchester.html">Waktu Jumaat / Jummah di Manchester</a><a href="/ms/jumma-time/new-york.html">Waktu Jumaat / Jummah di New York City</a><a href="/ms/jumma-time/chicago.html">Waktu Jumaat / Jummah di Chicago</a><a href="/ms/jumma-time/houston.html">Waktu Jumaat / Jummah di Houston</a><a href="/ms/jumma-time/los-angeles.html">Waktu Jumaat / Jummah di Los Angeles</a><a href="/ms/jumma-time/toronto.html">Waktu Jumaat / Jummah di Toronto</a></div>
+        <div><a href="/ms/jumma-time/london.html">Waktu Jumaat / Jummah di London</a><a href="/ms/jumma-time/karachi.html">Waktu Jumaat / Jummah di Karachi</a><a href="/ms/jumma-time/lahore.html">Waktu Jumaat / Jummah di Lahore</a><a href="/ms/jumma-time/chicago.html">Waktu Jumaat / Jummah di Chicago</a><a href="/ms/jumma-time/berlin.html">Waktu Jumaat / Jummah di Berlin</a><a href="/ms/jumma-time/montreal.html">Waktu Jumaat / Jummah di Montreal</a><a href="/ms/jumma-time/new-york.html">Waktu Jumaat / Jummah di New York City</a><a href="/ms/jumma-time/paris.html">Waktu Jumaat / Jummah di Paris</a></div>
       </div>
       <div>
         <h4>Aplikasi</h4>
         <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="footer-ms" target="_blank" rel="noopener">Pasang aplikasi percuma</a>
-        <a href="https://jummatime.com/app/" target="_blank" rel="noopener">Guna aplikasi web</a>
+        <a href="https://jummatime.com/app/?lang=ms" data-webapp="footer-ms">Guna aplikasi web</a>
         <a href="/ms/for-masjids.html">Untuk masjid</a>
       </div>
       <div>

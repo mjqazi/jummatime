@@ -29,6 +29,15 @@
   <meta name="application-name" content="Jumma Time" />
   <meta name="google-play-app" content="app-id=com.jummatime.android" />
   <meta property="og:locale" content="fa_IR" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:locale:alternate" content="ar_SA" />
+  <meta property="og:locale:alternate" content="bn_BD" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="og:locale:alternate" content="hi_IN" />
+  <meta property="og:locale:alternate" content="id_ID" />
+  <meta property="og:locale:alternate" content="ms_MY" />
+  <meta property="og:locale:alternate" content="tr_TR" />
+  <meta property="og:locale:alternate" content="ur_PK" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Jumma Time" />
   <meta property="og:title" content="نماز جمعه چه ساعتی است؟ توضیح زمان Jummah" />
@@ -50,8 +59,8 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=3" />
-  <script src="/js/jummatime.js" defer></script>
+  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
   <script>
@@ -110,6 +119,11 @@
       ],
       "publisher": {
         "@id": "https://jummatime.com/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://jummatime.com/app/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
       },
       "hasPart": [
         {
@@ -212,6 +226,11 @@
     </div>
   </header>
   <main id="main">
+    <div class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/fa/">خانه Jumma Time</a> &rsaquo; نماز جمعه چه ساعتی است؟
+      </nav>
+    </div>
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
@@ -219,8 +238,8 @@
           <h1>نماز جمعه چه ساعتی است؟</h1>
           <p class="hero__lead">یک زمان ثابت برای همه مساجد وجود ندارد. نماز جمعه پس از زوال است، اما هر مسجد زمان برگزاری جماعت خود را تعیین می‌کند.</p>
           <div class="btn-row">
+            <a class="btn btn--primary" href="https://jummatime.com/app/?lang=fa" data-webapp="what-fa">استفاده از وب‌اپ</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="what-fa" target="_blank" rel="noopener"><img src="/assets/badges/google-play-fa.png" width="166" height="64" alt="دریافت از Google Play" decoding="async" /></a>
-            <a class="btn btn--ghost" href="/fa/jumma-near-me.html">نماز جمعه نزدیک من</a>
           </div>
         </div>
         <aside class="jw" data-jummah-widget data-jw-locale="fa" data-jw-status-opening="در حال باز کردن جستجوی مسجد..." data-jw-status-finding="در حال یافتن مساجد نزدیک..." data-jw-status-location-off="موقعیت مکانی خاموش است - جستجوی مسجد باز می‌شود." aria-label="نماز جمعه بعدی">
@@ -253,8 +272,8 @@
         <h2>چرا زمان دقیق هر مسجد مهم است</h2>
         <p>نقشه مکان مسجد را نشان می‌دهد، اما همیشه زمان شروع خطبه را نمی‌گوید. زمان نماز جمعه با وقت ظهر تغییر می‌کند و بین مساجد متفاوت است.</p>
         <div class="btn-row" style="margin-top:1.2rem">
+          <a class="btn btn--primary" href="https://jummatime.com/app/?lang=fa" data-webapp="what-body-fa">استفاده از وب‌اپ</a>
           <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="what-body-fa" target="_blank" rel="noopener"><img src="/assets/badges/google-play-fa.png" width="166" height="64" alt="دریافت از Google Play" decoding="async" /></a>
-          <a class="btn btn--ghost" href="https://jummatime.com/app/" target="_blank" rel="noopener">استفاده از وب‌اپ</a>
         </div>
       </div>
     </section>
@@ -276,12 +295,12 @@
       </div>
       <div>
         <h4>شهرها</h4>
-        <div><a href="/fa/jumma-time/london.html">زمان نماز جمعه / Jummah در London</a><a href="/fa/jumma-time/birmingham.html">زمان نماز جمعه / Jummah در Birmingham</a><a href="/fa/jumma-time/manchester.html">زمان نماز جمعه / Jummah در Manchester</a><a href="/fa/jumma-time/new-york.html">زمان نماز جمعه / Jummah در New York City</a><a href="/fa/jumma-time/chicago.html">زمان نماز جمعه / Jummah در Chicago</a><a href="/fa/jumma-time/houston.html">زمان نماز جمعه / Jummah در Houston</a><a href="/fa/jumma-time/los-angeles.html">زمان نماز جمعه / Jummah در Los Angeles</a><a href="/fa/jumma-time/toronto.html">زمان نماز جمعه / Jummah در Toronto</a></div>
+        <div><a href="/fa/jumma-time/london.html">زمان نماز جمعه / Jummah در London</a><a href="/fa/jumma-time/karachi.html">زمان نماز جمعه / Jummah در Karachi</a><a href="/fa/jumma-time/lahore.html">زمان نماز جمعه / Jummah در Lahore</a><a href="/fa/jumma-time/chicago.html">زمان نماز جمعه / Jummah در Chicago</a><a href="/fa/jumma-time/berlin.html">زمان نماز جمعه / Jummah در Berlin</a><a href="/fa/jumma-time/montreal.html">زمان نماز جمعه / Jummah در Montreal</a><a href="/fa/jumma-time/new-york.html">زمان نماز جمعه / Jummah در New York City</a><a href="/fa/jumma-time/paris.html">زمان نماز جمعه / Jummah در Paris</a></div>
       </div>
       <div>
         <h4>برنامه</h4>
         <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="footer-fa" target="_blank" rel="noopener">نصب برنامه رایگان</a>
-        <a href="https://jummatime.com/app/" target="_blank" rel="noopener">استفاده از وب‌اپ</a>
+        <a href="https://jummatime.com/app/?lang=fa" data-webapp="footer-fa">استفاده از وب‌اپ</a>
         <a href="/fa/for-masjids.html">برای مساجد</a>
       </div>
       <div>

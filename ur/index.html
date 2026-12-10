@@ -47,7 +47,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
   <link rel="preconnect" href="https://unpkg.com" crossorigin="">
   <link rel="dns-prefetch" href="https://unpkg.com">
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cinzel:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cinzel:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap"><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cinzel:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cinzel:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap"></noscript>
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="css/jamat.css?v=90">
@@ -62,6 +62,8 @@
       "url": "https://jummatime.com/",
       "logo": "https://jummatime.com/assets/brand/jummatime-icon-512.png",
       "sameAs": [
+        "https://jummatime.com/app/",
+        "https://play.google.com/store/apps/details?id=com.jummatime.android",
         "https://github.com/mjqazi/jummatime"
       ]
     },
@@ -79,6 +81,11 @@
       "inLanguage": "ur",
       "publisher": {
         "@id": "https://jummatime.com/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://jummatime.com/app/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
       }
     },
     {
@@ -98,6 +105,20 @@
         "height": 512
       },
       "inLanguage": "ur"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jummatime.com/#app",
+      "name": "JummaTime",
+      "operatingSystem": "Android",
+      "applicationCategory": "LifestyleApplication",
+      "url": "https://play.google.com/store/apps/details?id=com.jummatime.android",
+      "description": "JummaTime helps travelers and local worshippers find nearby masjids with community-posted Jumma, Jummah, jamat, jamaat, and iqamah times.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
     }
   ]
 }</script>
@@ -975,7 +996,7 @@
     <p data-i18n="footer.noAds">مفت۔ کوئی اشتہار نہیں۔</p>
     <p class="foot__version" id="app-version" hidden="">Version</p>
     <p class="foot__links">
-      <a href="https://takbeertime.com/privacy.html" data-i18n="footer.privacy">رازداری</a>
+      <a href="/privacy.html" data-i18n="footer.privacy">رازداری</a>
       <span aria-hidden="true">·</span>
       <a href="https://takbeertime.com/terms.html" data-i18n="footer.terms">شرائط</a>
       <span aria-hidden="true">·</span>
@@ -985,10 +1006,10 @@
            the user is signed in. Authenticated click triggers an in-page
            confirm dialog and DELETE /api/users/me. The fallback href
            points at the no-auth public form for the same outcome. -->
-      <a href="https://takbeertime.com/delete-account.html" id="foot-delete-account" data-action="delete-account" data-i18n="footer.deleteAccount" hidden="">اکاؤنٹ حذف کریں</a>
-      <a href="https://takbeertime.com/delete-account.html" id="foot-delete-request" data-i18n="footer.deleteAccount">اکاؤنٹ حذف کریں</a>
+      <a href="/delete-account.html" id="foot-delete-account" data-action="delete-account" data-i18n="footer.deleteAccount" hidden="">اکاؤنٹ حذف کریں</a>
+      <a href="/delete-account.html" id="foot-delete-request" data-i18n="footer.deleteAccount">اکاؤنٹ حذف کریں</a>
     </p>
-  <nav class="foot__links foot__guides" aria-label="شہر کے لحاظ سے نمازِ جمعہ کے اوقات" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.35rem 0.9rem;max-width:60rem;margin:1rem auto 0;line-height:1.5"><a href="/ur/jumma-near-me.html">میرے قریب نمازِ جمعہ</a><a href="/ur/what-time-is-jumma.html">نمازِ جمعہ کا وقت</a><a href="/ur/jumma-while-traveling.html">سفر</a><a href="/ur/for-masjids.html">مساجد کے لیے</a><a href="/ur/jumma-time/london.html">London میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/birmingham.html">Birmingham میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/manchester.html">Manchester میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/new-york.html">New York City میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/chicago.html">Chicago میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/houston.html">Houston میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/karachi.html">Karachi میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/lahore.html">Lahore میں نمازِ جمعہ / Jummah کا وقت</a></nav></footer>
+  <nav class="foot__links foot__guides" aria-label="شہر کے لحاظ سے نمازِ جمعہ کے اوقات" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.35rem 0.9rem;max-width:60rem;margin:1rem auto 0;line-height:1.5"><a href="/ur/jumma-near-me.html">میرے قریب نمازِ جمعہ</a><a href="/ur/what-time-is-jumma.html">نمازِ جمعہ کا وقت</a><a href="/ur/jumma-while-traveling.html">سفر</a><a href="/ur/jumma-in-masjid.html">مسجد میں نمازِ جمعہ</a><a href="/ur/for-masjids.html">مساجد کے لیے</a><a href="/ur/jumma-time/london.html">London میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/karachi.html">Karachi میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/lahore.html">Lahore میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/chicago.html">Chicago میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/berlin.html">Berlin میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/montreal.html">Montreal میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/new-york.html">New York City میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/paris.html">Paris میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/amsterdam.html">Amsterdam میں نمازِ جمعہ / Jummah کا وقت</a><a href="/ur/jumma-time/birmingham.html">Birmingham میں نمازِ جمعہ / Jummah کا وقت</a></nav><nav class="foot__links foot__langs" aria-label="زبانیں" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.3rem 0.85rem;max-width:52rem;margin:0.75rem auto 0;line-height:1.5;font-size:0.86em"><a href="/" hreflang="en">English</a><a href="/ar/" hreflang="ar">العربية</a><a href="/bn/" hreflang="bn">বাংলা</a><a href="/fa/" hreflang="fa">فارسی</a><a href="/fr/" hreflang="fr">Français</a><a href="/hi/" hreflang="hi">हिन्दी</a><a href="/id/" hreflang="id">Bahasa Indonesia</a><a href="/ms/" hreflang="ms">Bahasa Melayu</a><a href="/tr/" hreflang="tr">Türkçe</a><a href="/ur/" hreflang="ur" aria-current="page">اردو</a></nav></footer>
 
   <!-- ─── DELETE-ACCOUNT CONFIRM MODAL (in-app, signed-in users only) ─── -->
   <div class="modal" id="delete-modal" aria-hidden="true" role="dialog" aria-labelledby="delete-modal-title">
@@ -1019,7 +1040,7 @@
   <script src="js/auth-exchange.js?v=3"></script>
   <script type="module" src="js/auth.js?v=2"></script>
   <script src="js/state.js?v=2"></script>
-  <script src="js/i18n.js?v=76"></script>
+  <script src="js/i18n.js?v=77"></script>
   <script src="js/sun.js?v=37"></script>
   <script src="js/timetable-reader.js?v=4"></script>
   <script src="js/timetable-capture.js?v=3"></script>

@@ -29,6 +29,15 @@
   <meta name="application-name" content="Jumma Time" />
   <meta name="google-play-app" content="app-id=com.jummatime.android" />
   <meta property="og:locale" content="tr_TR" />
+  <meta property="og:locale:alternate" content="en_US" />
+  <meta property="og:locale:alternate" content="ar_SA" />
+  <meta property="og:locale:alternate" content="bn_BD" />
+  <meta property="og:locale:alternate" content="fa_IR" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="og:locale:alternate" content="hi_IN" />
+  <meta property="og:locale:alternate" content="id_ID" />
+  <meta property="og:locale:alternate" content="ms_MY" />
+  <meta property="og:locale:alternate" content="ur_PK" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Jumma Time" />
   <meta property="og:title" content="Camide cuma: cuma namazı saatlerini bulun" />
@@ -50,8 +59,8 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" /></noscript>
-  <link rel="stylesheet" href="/css/jummatime.css?v=3" />
-  <script src="/js/jummatime.js" defer></script>
+  <link rel="stylesheet" href="/css/jummatime.css?v=4" />
+  <script src="/js/jummatime.js?v=4" defer></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9QBC0PLVN"></script>
   <script>
@@ -110,6 +119,11 @@
       ],
       "publisher": {
         "@id": "https://jummatime.com/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://jummatime.com/app/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
       },
       "hasPart": [
         {
@@ -212,6 +226,11 @@
     </div>
   </header>
   <main id="main">
+    <div class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/tr/">Jumma Time ana sayfa</a> &rsaquo; Camide cuma namazı
+      </nav>
+    </div>
     <section class="hero">
       <div class="wrap hero__grid">
         <div>
@@ -219,8 +238,8 @@
           <h1>Camide cuma namazı</h1>
           <p class="hero__lead">Cuma namazında ne olur, her caminin saati neden farklıdır ve güncel saat nasıl bulunur.</p>
           <div class="btn-row">
+            <a class="btn btn--primary" href="https://jummatime.com/app/?lang=tr" data-webapp="masjid-tr">Web uygulamasını kullan</a>
             <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="masjid-tr" target="_blank" rel="noopener"><img src="/assets/badges/google-play-tr.png" width="166" height="64" alt="Google Play'den alın" decoding="async" /></a>
-            <a class="btn btn--ghost" href="/tr/jumma-near-me.html">Yakınımdaki cuma namazı</a>
           </div>
         </div>
         <aside class="jw" data-jummah-widget data-jw-locale="tr" data-jw-status-opening="Cami araması açılıyor..." data-jw-status-finding="Yakındaki camiler aranıyor..." data-jw-status-location-off="Konum kapalı - cami araması yine açılıyor." aria-label="Sonraki cuma namazı">
@@ -253,8 +272,8 @@
         <h2>Camiye özel vakit neden önemlidir</h2>
         <p>Harita caminin yerini gösterir, ama hutbenin ne zaman başladığını her zaman göstermez. Cuma namazı saati öğle vaktine göre değişir ve camiden camiye farklıdır.</p>
         <div class="btn-row" style="margin-top:1.2rem">
+          <a class="btn btn--primary" href="https://jummatime.com/app/?lang=tr" data-webapp="masjid-body-tr">Web uygulamasını kullan</a>
           <a class="play-badge" href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="masjid-body-tr" target="_blank" rel="noopener"><img src="/assets/badges/google-play-tr.png" width="166" height="64" alt="Google Play'den alın" decoding="async" /></a>
-          <a class="btn btn--ghost" href="https://jummatime.com/app/" target="_blank" rel="noopener">Web uygulamasını kullan</a>
         </div>
       </div>
     </section>
@@ -276,12 +295,12 @@
       </div>
       <div>
         <h4>Şehirler</h4>
-        <div><a href="/tr/jumma-time/london.html">London cuma / Jummah saati</a><a href="/tr/jumma-time/birmingham.html">Birmingham cuma / Jummah saati</a><a href="/tr/jumma-time/manchester.html">Manchester cuma / Jummah saati</a><a href="/tr/jumma-time/new-york.html">New York City cuma / Jummah saati</a><a href="/tr/jumma-time/chicago.html">Chicago cuma / Jummah saati</a><a href="/tr/jumma-time/houston.html">Houston cuma / Jummah saati</a><a href="/tr/jumma-time/los-angeles.html">Los Angeles cuma / Jummah saati</a><a href="/tr/jumma-time/toronto.html">Toronto cuma / Jummah saati</a></div>
+        <div><a href="/tr/jumma-time/london.html">London cuma / Jummah saati</a><a href="/tr/jumma-time/karachi.html">Karachi cuma / Jummah saati</a><a href="/tr/jumma-time/lahore.html">Lahore cuma / Jummah saati</a><a href="/tr/jumma-time/chicago.html">Chicago cuma / Jummah saati</a><a href="/tr/jumma-time/berlin.html">Berlin cuma / Jummah saati</a><a href="/tr/jumma-time/montreal.html">Montreal cuma / Jummah saati</a><a href="/tr/jumma-time/new-york.html">New York City cuma / Jummah saati</a><a href="/tr/jumma-time/paris.html">Paris cuma / Jummah saati</a></div>
       </div>
       <div>
         <h4>Uygulama</h4>
         <a href="https://play.google.com/store/apps/details?id=com.jummatime.android" data-play="footer-tr" target="_blank" rel="noopener">Ücretsiz uygulamayı yükle</a>
-        <a href="https://jummatime.com/app/" target="_blank" rel="noopener">Web uygulamasını kullan</a>
+        <a href="https://jummatime.com/app/?lang=tr" data-webapp="footer-tr">Web uygulamasını kullan</a>
         <a href="/tr/for-masjids.html">Camiler için</a>
       </div>
       <div>

@@ -2,8 +2,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0F2A1E">
-  <title>JummaTime - Jummah Times</title>
-  <meta name="description" content="Find masjids, check Jummah times, and get directions.">
+  <title>JummaTime — Jummah &amp; Friday Prayer Times at Nearby Masjids</title>
+  <meta name="description" content="Find Jummah (Jumma) prayer times at masjids near you. Community-posted Friday khutbah and jamat times, multiple sessions, directions, and reminders. Free.">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="application-name" content="JummaTime">
   <meta name="apple-mobile-web-app-title" content="JummaTime">
@@ -19,8 +19,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png?v=3">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="JummaTime">
-  <meta property="og:title" content="JummaTime - Jummah Times">
-  <meta property="og:description" content="Find masjids, check Jummah times, and get directions.">
+  <meta property="og:title" content="JummaTime — Jummah &amp; Friday Prayer Times at Nearby Masjids">
+  <meta property="og:description" content="Find Jummah (Jumma) prayer times at masjids near you. Community-posted Friday khutbah and jamat times, multiple sessions, directions, and reminders. Free.">
   <meta property="og:url" content="https://jummatime.com/">
   <meta property="og:image" content="https://jummatime.com/assets/brand/jummatime-og.png?v=3">
   <meta property="og:image:width" content="1200">
@@ -37,8 +37,8 @@
 
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="JummaTime - Jummah Times">
-  <meta name="twitter:description" content="Find masjids, check Jummah times, and get directions.">
+  <meta name="twitter:title" content="JummaTime — Jummah &amp; Friday Prayer Times at Nearby Masjids">
+  <meta name="twitter:description" content="Find Jummah (Jumma) prayer times at masjids near you. Community-posted Friday khutbah and jamat times, multiple sessions, directions, and reminders. Free.">
   <meta name="twitter:image" content="https://jummatime.com/assets/brand/jummatime-og.png?v=3">
   <meta name="twitter:image:alt" content="JummaTime: find the next Jumma near you">
   <script src="/app/js/analytics.js?v=2" defer=""></script>
@@ -47,7 +47,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
   <link rel="preconnect" href="https://unpkg.com" crossorigin="">
   <link rel="dns-prefetch" href="https://unpkg.com">
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cinzel:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cinzel:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap"><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cinzel:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cinzel:wght@500;600;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&amp;family=Inter+Tight:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap"></noscript>
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="css/jamat.css?v=90">
@@ -62,6 +62,8 @@
       "url": "https://jummatime.com/",
       "logo": "https://jummatime.com/assets/brand/jummatime-icon-512.png",
       "sameAs": [
+        "https://jummatime.com/app/",
+        "https://play.google.com/store/apps/details?id=com.jummatime.android",
         "https://github.com/mjqazi/jummatime"
       ]
     },
@@ -75,18 +77,23 @@
         "Jummah Times Directory",
         "Masjid Iqamah Times"
       ],
-      "description": "Find masjids, check Jummah times, and get directions.",
+      "description": "Find Jummah (Jumma) prayer times at masjids near you. Community-posted Friday khutbah and jamat times, multiple sessions, directions, and reminders. Free.",
       "inLanguage": "en",
       "publisher": {
         "@id": "https://jummatime.com/#organization"
+      },
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://jummatime.com/app/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
       }
     },
     {
       "@type": "WebPage",
       "@id": "https://jummatime.com/#webpage",
       "url": "https://jummatime.com/",
-      "name": "JummaTime - Jummah Times",
-      "description": "Find masjids, check Jummah times, and get directions.",
+      "name": "JummaTime — Jummah & Friday Prayer Times at Nearby Masjids",
+      "description": "Find Jummah (Jumma) prayer times at masjids near you. Community-posted Friday khutbah and jamat times, multiple sessions, directions, and reminders. Free.",
       "isPartOf": {
         "@id": "https://jummatime.com/#website"
       },
@@ -98,6 +105,20 @@
         "height": 512
       },
       "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://jummatime.com/#app",
+      "name": "JummaTime",
+      "operatingSystem": "Android",
+      "applicationCategory": "LifestyleApplication",
+      "url": "https://play.google.com/store/apps/details?id=com.jummatime.android",
+      "description": "JummaTime helps travelers and local worshippers find nearby masjids with community-posted Jumma, Jummah, jamat, jamaat, and iqamah times.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
     }
   ]
 }</script>
@@ -984,7 +1005,7 @@
     <p data-i18n="footer.noAds">Free. No ads.</p>
     <p class="foot__version" id="app-version" hidden="">Version</p>
     <p class="foot__links">
-      <a href="https://takbeertime.com/privacy.html" data-i18n="footer.privacy">Privacy</a>
+      <a href="/privacy.html" data-i18n="footer.privacy">Privacy</a>
       <span aria-hidden="true">·</span>
       <a href="https://takbeertime.com/terms.html" data-i18n="footer.terms">Terms</a>
       <span aria-hidden="true">·</span>
@@ -994,10 +1015,10 @@
            the user is signed in. Authenticated click triggers an in-page
            confirm dialog and DELETE /api/users/me. The fallback href
            points at the no-auth public form for the same outcome. -->
-      <a href="https://takbeertime.com/delete-account.html" id="foot-delete-account" data-action="delete-account" data-i18n="footer.deleteAccount" hidden="">Delete account</a>
-      <a href="https://takbeertime.com/delete-account.html" id="foot-delete-request" data-i18n="footer.deleteAccount">Delete account</a>
+      <a href="/delete-account.html" id="foot-delete-account" data-action="delete-account" data-i18n="footer.deleteAccount" hidden="">Delete account</a>
+      <a href="/delete-account.html" id="foot-delete-request" data-i18n="footer.deleteAccount">Delete account</a>
     </p>
-  <nav class="foot__links foot__guides" aria-label="Jummah time by city" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.35rem 0.9rem;max-width:60rem;margin:1rem auto 0;line-height:1.5"><a href="/jumma-near-me.html">Jummah near me</a><a href="/what-time-is-jumma.html">What time is Jummah</a><a href="/jumma-while-traveling.html">Traveling</a><a href="/for-masjids.html">For masjids</a><a href="/jumma-time/london.html">Jummah time in London</a><a href="/jumma-time/birmingham.html">Jummah time in Birmingham</a><a href="/jumma-time/manchester.html">Jummah time in Manchester</a><a href="/jumma-time/new-york.html">Jummah time in New York City</a><a href="/jumma-time/chicago.html">Jummah time in Chicago</a><a href="/jumma-time/houston.html">Jummah time in Houston</a><a href="/jumma-time/karachi.html">Jummah time in Karachi</a><a href="/jumma-time/lahore.html">Jummah time in Lahore</a></nav></footer>
+  <nav class="foot__links foot__guides" aria-label="Jummah time by city" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.35rem 0.9rem;max-width:60rem;margin:1rem auto 0;line-height:1.5"><a href="/jumma-near-me.html">Jummah near me</a><a href="/what-time-is-jumma.html">What time is Jummah</a><a href="/jumma-while-traveling.html">Traveling</a><a href="/jumma-in-masjid.html">Jummah in the masjid</a><a href="/for-masjids.html">For masjids</a><a href="/jumma-time/london.html">Jummah time in London</a><a href="/jumma-time/karachi.html">Jummah time in Karachi</a><a href="/jumma-time/lahore.html">Jummah time in Lahore</a><a href="/jumma-time/chicago.html">Jummah time in Chicago</a><a href="/jumma-time/berlin.html">Jummah time in Berlin</a><a href="/jumma-time/montreal.html">Jummah time in Montreal</a><a href="/jumma-time/new-york.html">Jummah time in New York City</a><a href="/jumma-time/paris.html">Jummah time in Paris</a><a href="/jumma-time/amsterdam.html">Jummah time in Amsterdam</a><a href="/jumma-time/birmingham.html">Jummah time in Birmingham</a></nav><nav class="foot__links foot__langs" aria-label="Languages" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.3rem 0.85rem;max-width:52rem;margin:0.75rem auto 0;line-height:1.5;font-size:0.86em"><a href="/" hreflang="en" aria-current="page">English</a><a href="/ar/" hreflang="ar">العربية</a><a href="/bn/" hreflang="bn">বাংলা</a><a href="/fa/" hreflang="fa">فارسی</a><a href="/fr/" hreflang="fr">Français</a><a href="/hi/" hreflang="hi">हिन्दी</a><a href="/id/" hreflang="id">Bahasa Indonesia</a><a href="/ms/" hreflang="ms">Bahasa Melayu</a><a href="/tr/" hreflang="tr">Türkçe</a><a href="/ur/" hreflang="ur">اردو</a></nav></footer>
 
   <!-- ─── DELETE-ACCOUNT CONFIRM MODAL (in-app, signed-in users only) ─── -->
   <div class="modal" id="delete-modal" aria-hidden="true" role="dialog" aria-labelledby="delete-modal-title">
@@ -1028,7 +1049,7 @@
   <script src="js/auth-exchange.js?v=3"></script>
   <script type="module" src="js/auth.js?v=2"></script>
   <script src="js/state.js?v=2"></script>
-  <script src="js/i18n.js?v=76"></script>
+  <script src="js/i18n.js?v=77"></script>
   <script src="js/sun.js?v=37"></script>
   <script src="js/timetable-reader.js?v=4"></script>
   <script src="js/timetable-capture.js?v=3"></script>
