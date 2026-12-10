@@ -28,6 +28,19 @@
       "lastChecked": "2026-12-10"
     }
   ],
+  "atlanta": [
+    {
+      "name": "Al-Farooq Masjid of Atlanta",
+      "jummahTimes": [
+        "13:30",
+        "14:00",
+        "14:50"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=b30d832b-ca0b-4ffc-a9c2-8b4a3fe40325",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
   "barcelona": [
     {
       "name": "Centre Cultural Islàmic Català",
@@ -110,6 +123,26 @@
       "lastChecked": "2026-12-10"
     }
   ],
+  "cardiff": [
+    {
+      "name": "South Wales Islamic Centre",
+      "jummahTimes": [
+        "12:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=7e3a8891-e8e1-4189-86b9-892f781d46d3",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Masjid At-Tawheed",
+      "jummahTimes": [
+        "13:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=43e3a8d5-3bb5-40b4-8639-5bb3113294f4",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
   "chicago": [
     {
       "name": "Muslim Community Center",
@@ -151,6 +184,17 @@
       "lastChecked": "2026-12-10"
     }
   ],
+  "detroit": [
+    {
+      "name": "Masjid Tawheed",
+      "jummahTimes": [
+        "13:15"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=a0ccc1da-b25e-422e-a55a-25fbf9511251",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
   "faisalabad": [
     {
       "name": "Jamia Masjid A Block",
@@ -159,6 +203,18 @@
         "14:00"
       ],
       "sourceUrl": "https://takbeertime.com/?mosque=3722b303-fe8a-4826-bae8-a49e925e4fba",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
+  "glasgow": [
+    {
+      "name": "Al Furqan Mosque",
+      "jummahTimes": [
+        "13:50",
+        "14:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=f3ad5ea0-1a0c-4ba9-a92f-4074a36bf3ff",
       "sourceLabel": "Takbeer Time",
       "lastChecked": "2026-12-10"
     }
@@ -181,6 +237,81 @@
         "14:10"
       ],
       "sourceUrl": "https://takbeertime.com/?mosque=0e79e4fd-7f8e-4f7e-8a24-49b38542dfad",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
+  "islamabad": [
+    {
+      "name": "Faisal Mosque",
+      "jummahTimes": [
+        "13:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=7ca62f26-663f-4d7b-bd71-9eba8cf69dad",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Masjid-e-Nabvi (Islamabad branch)",
+      "jummahTimes": [
+        "13:30",
+        "14:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=d22702b9-e6cf-4364-9001-db60e5a33d93",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "QA I-8 Suggestion Masjid 20260513091954b",
+      "jummahTimes": [
+        "13:50"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=8c177330-dd1d-4091-9382-2803bd0d1a87",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Sher khan masjid",
+      "jummahTimes": [
+        "12:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=7367c21d-fd3f-449d-95bc-45f95a13ae4b",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Jamia Masjid Syedna Ali Murtaza",
+      "jummahTimes": [
+        "01:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=53f6f5a6-01ff-4f5b-a0bc-88988381b3c9",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Masjid Usman",
+      "jummahTimes": [
+        "14:00"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=fb4fd173-c958-4640-a1a1-6ddb4f171362",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Masjid Riyaz ul Jannah",
+      "jummahTimes": [
+        "13:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=d6acad99-1405-496f-b53f-6d4d7c214928",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Basement khudadad",
+      "jummahTimes": [
+        "13:20"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=d94a1484-6c1a-4809-a0f7-33415b20e6ec",
       "sourceLabel": "Takbeer Time",
       "lastChecked": "2026-12-10"
     }
@@ -345,6 +476,44 @@
       "lastChecked": "2026-12-10"
     }
   ],
+  "leicester": [
+    {
+      "name": "Masjid e Aisha",
+      "jummahTimes": [
+        "13:00"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=274ee0e5-46e4-4b4a-9365-8992bc48e37d",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Masjid Mu'adh ibn Jabal",
+      "jummahTimes": [
+        "13:00"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=ab22c365-1a0b-4c5e-826a-a95f21dac109",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Tajdaar e Madina",
+      "jummahTimes": [
+        "13:00"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=a1a74600-6d99-4946-ac70-43953262eb0f",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Taybah Islamic Centre",
+      "jummahTimes": [
+        "13:02"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=3a8fa72c-3fcd-4fdd-b495-8fbf590feb26",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
   "london": [
     {
       "name": "Al-Risaalah Mosque & Islington Islamic Centre",
@@ -501,6 +670,17 @@
       "lastChecked": "2026-12-10"
     },
     {
+      "name": "Taiba Mosque",
+      "jummahTimes": [
+        "12:00",
+        "12:45",
+        "13:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=f2ce1faf-7157-4d36-a056-de1d1b0ee8f1",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
       "name": "Mosquée Baitul Mukarram",
       "jummahTimes": [
         "11:15",
@@ -517,17 +697,6 @@
         "13:15"
       ],
       "sourceUrl": "https://takbeertime.com/?mosque=42e4d4df-bbf6-45ce-a4c3-ede0456d567d",
-      "sourceLabel": "Takbeer Time",
-      "lastChecked": "2026-12-10"
-    },
-    {
-      "name": "Taiba Mosque",
-      "jummahTimes": [
-        "12:00",
-        "12:45",
-        "13:30"
-      ],
-      "sourceUrl": "https://takbeertime.com/?mosque=f2ce1faf-7157-4d36-a056-de1d1b0ee8f1",
       "sourceLabel": "Takbeer Time",
       "lastChecked": "2026-12-10"
     }
@@ -605,6 +774,47 @@
       "lastChecked": "2026-12-10"
     }
   ],
+  "peshawar": [
+    {
+      "name": "Masjid Ibrahim",
+      "jummahTimes": [
+        "14:00"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=44fbd8b7-f8f4-45de-8c7f-dc6eec4e2aae",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
+  "philadelphia": [
+    {
+      "name": "Bait-ul-Aafiyat Mosque",
+      "jummahTimes": [
+        "13:00",
+        "13:15"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=da844aa0-5516-4a59-8b98-992a9d224841",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "Masjidullah",
+      "jummahTimes": [
+        "13:15"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=1553122d-f52c-49f6-98ff-309146d5c581",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    },
+    {
+      "name": "United Muslim Movement",
+      "jummahTimes": [
+        "13:15"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=8f8e529d-1cd7-433e-83f2-8874096a53cb",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
   "rawalpindi": [
     {
       "name": "Markazi Jamia Masjid Ghousia",
@@ -632,6 +842,30 @@
         "13:44"
       ],
       "sourceUrl": "https://takbeertime.com/?mosque=cae7b4eb-dc8a-41fe-9911-023da073df09",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
+  "san-francisco": [
+    {
+      "name": "Islamic Center of San Francisco",
+      "jummahTimes": [
+        "13:00",
+        "14:30"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=4e33f22e-20dc-4a05-ad28-aa29079254c2",
+      "sourceLabel": "Takbeer Time",
+      "lastChecked": "2026-12-10"
+    }
+  ],
+  "sheffield": [
+    {
+      "name": "Masjid Abu Bakr",
+      "jummahTimes": [
+        "13:45",
+        "16:00"
+      ],
+      "sourceUrl": "https://takbeertime.com/?mosque=97f50418-ce9d-4871-8c18-d132ea6a1032",
       "sourceLabel": "Takbeer Time",
       "lastChecked": "2026-12-10"
     }
