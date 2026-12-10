@@ -244,13 +244,23 @@ function normalizeCity(c) {
   );
 }
 
+// Cities that have fetched masjid times. They get a page even past the
+// per-country cap: a page with real times is worth having.
+const citiesWithTimes = (() => {
+  const p = path.join(ROOT, 'data', 'city-masjid-times.json');
+  if (!fs.existsSync(p)) return new Set();
+  const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+  const byCity = data.cities || data;
+  return new Set(Object.keys(byCity).filter((slug) => Array.isArray(byCity[slug]) && byCity[slug].length));
+})();
+
 function combineCities(primary, expanded) {
   const seen = new Set();
   const counts = new Map();
   return primary.concat(expanded).map(normalizeCity).filter((city, index) => {
     const key = city.slug;
     if (seen.has(key)) return false;
-    if (index >= primary.length && (counts.get(city.country) || 0) >= 4) return false;
+    if (index >= primary.length && (counts.get(city.country) || 0) >= 4 && !citiesWithTimes.has(key)) return false;
     seen.add(key);
     counts.set(city.country, (counts.get(city.country) || 0) + 1);
     return true;
@@ -275,11 +285,16 @@ const cities = combineCities(curatedCities, priorityCities);
     const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim());
     if (!m) return false;
     const minutes = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-    return minutes >= 11 * 60 + 30 && minutes <= 16 * 60;
+    // Up to 15:30: later is past the start of Asr in most places and
+    // seasons (Sheffield listed 16:00 in December).
+    return minutes >= 11 * 60 + 30 && minutes <= 15 * 60 + 30;
   };
   const isPlaceholderName = (name) => {
     const n = String(name || '').trim();
-    return n.length < 4 || /^(masjid|mosque)$/i.test(n) || /^mosque \(osm (way|node|relation) \d+\)$/i.test(n);
+    return n.length < 4 || /^(masjid|mosque)$/i.test(n) || /^mosque \(osm (way|node|relation) \d+\)$/i.test(n) ||
+      // Test records ("QA I-8 Suggestion Masjid 20260513091954b"): a QA or
+      // test marker, or a long run of digits like a timestamp.
+      /\b(qa|test|testing|dummy|demo)\b/i.test(n) || /\d{8,}/.test(n);
   };
   for (const city of cities) {
     if (!Array.isArray(times[city.slug])) continue;

@@ -187,16 +187,14 @@ async function main() {
     ? JSON.parse(fs.readFileSync(priorityPath, 'utf8'))
     : [];
 
-  // mirror build.js combineCities: curated first, then priority capped 4/country
+  // Every curated and priority city. build.js caps pages at 4 per country
+  // but keeps any city past the cap that has times here, so look them all up.
   const targets = [];
   const seenSlug = new Set();
-  const perCountry = new Map();
-  curated.concat(priority).forEach((c, i) => {
+  curated.concat(priority).forEach((c) => {
     const slug = c.slug || slugify(c.name);
     if (seenSlug.has(slug)) return;
-    if (i >= curated.length && (perCountry.get(c.country) || 0) >= 4) return;
     seenSlug.add(slug);
-    perCountry.set(c.country, (perCountry.get(c.country) || 0) + 1);
     targets.push({ slug, name: c.name, country: c.country });
   });
   console.log(`Targets: ${targets.length} cities`);
