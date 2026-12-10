@@ -495,6 +495,13 @@ window.i18n = (() => {
   };
 
   let current = 'en';
+  // The title and description the page was served with, before any script
+  // changed them, and the language they are in.
+  const BUILT = {
+    lang: (document.documentElement.lang || 'en').toLowerCase().split('-')[0],
+    title: document.title,
+    description: document.querySelector('meta[name="description"]')?.getAttribute('content') || '',
+  };
   let strings = EN;
   let jummaCopy;
 
@@ -581,13 +588,16 @@ window.i18n = (() => {
     r.querySelectorAll('[data-i18n-title]').forEach(el => {
       el.title = t(el.getAttribute('data-i18n-title'));
     });
-    // Page title comes from the same key as the meta-title above the fold.
-    document.title = t('app.pageTitle');
+    // The site's build writes a search-ready title and description into each
+    // page in its own language. Keep those; replace them only when the
+    // visitor switches to another language.
+    const builtInLanguage = current === BUILT.lang;
+    document.title = builtInLanguage && BUILT.title ? BUILT.title : t('app.pageTitle');
     ['meta[property="og:title"]', 'meta[name="twitter:title"]'].forEach(selector => {
       const meta = document.querySelector(selector);
       if (meta) meta.setAttribute('content', document.title);
     });
-    const description = t('app.pageDescription');
+    const description = builtInLanguage && BUILT.description ? BUILT.description : t('app.pageDescription');
     [
       'meta[name="description"]',
       'meta[property="og:description"]',
