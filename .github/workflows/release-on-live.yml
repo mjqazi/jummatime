@@ -1,0 +1,118 @@
+name: Release JummaTime Android on live
+
+# A push to `live` that changes the app (app/**) asks the private Android
+# repo mjqazi/Jamat to build com.jummatime.android from this repo's app/
+# folder and publish it to the Play production track. Its workflow
+# auto-release-jummatime-to-play.yml listens for the repository_dispatch
+# type `jummatime-site-live` and checks out this repo at `live`.
+#
+# This workflow does not publish the site: GitHub Pages serves `live`.
+#
+# Required secret:
+#   JAMAT_DISPATCH_TOKEN  a token that may create repository dispatches on
+#                         mjqazi/Jamat (fine-grained PAT with Contents:
+#                         read and write on that repo, or a classic PAT
+#                         with the repo scope).
+
+on:
+  push:
+    branches: [live]
+    paths:
+      - "app/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-on-live
+  cancel-in-progress: false
+
+jobs:
+  dispatch-android-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The paths filter above is not a guarantee: GitHub runs the workflow
+      # anyway when it cannot compute the diff in time. Check the pushed
+      # range with git and dispatch only when app/ really changed. Any
+      # doubt fails the job (no dispatch, red run).
+      #   normal push   diff before..sha
+      #   force push    diff before..sha (tree diff; before is fetched by
+      #                 sha when it is no longer on the branch)
+      #   new branch    (before is all zeros) diff merge-base(default
+      #                 branch, sha)..sha, as GitHub's own filter does
+      - name: Check that the push changed app/
+        id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1 No Android release was requested."; exit 1; }
+          is_sha() { [[ "$1" =~ ^[0-9a-f]{40}$ ]]; }
+          is_sha "$AFTER" || fail "Pushed sha '$AFTER' is not a 40-hex commit id."
+          git cat-file -e "$AFTER^{commit}" 2>/dev/null || fail "Pushed commit $AFTER is not in the checkout."
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || [ -z "$BEFORE" ]; then
+            [ -n "$DEFAULT_BRANCH" ] || fail "New branch, and the default branch is unknown."
+            git rev-parse --verify --quiet "refs/remotes/origin/$DEFAULT_BRANCH" >/dev/null \
+              || fail "New branch, and origin/$DEFAULT_BRANCH is not available to compare against."
+            BASE="$(git merge-base "refs/remotes/origin/$DEFAULT_BRANCH" "$AFTER")" \
+              || fail "New branch with no common history with $DEFAULT_BRANCH."
+            echo "New branch: comparing against merge-base $BASE with $DEFAULT_BRANCH."
+          else
+            is_sha "$BEFORE" || fail "Previous sha '$BEFORE' is not a 40-hex commit id."
+            if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              # Force push: the old tip is no longer on any branch.
+              git fetch --no-tags --quiet origin "$BEFORE" 2>/dev/null \
+                || fail "Previous tip $BEFORE (force push?) could not be fetched."
+              git cat-file -e "$BEFORE^{commit}" 2>/dev/null || fail "Previous tip $BEFORE is still missing after fetch."
+            fi
+            BASE="$BEFORE"
+          fi
+          set +e
+          git diff --quiet "$BASE" "$AFTER" -- app/
+          rc=$?
+          set -e
+          case "$rc" in
+            0) echo "app/ is unchanged between $BASE and $AFTER: no Android release."
+               echo "changed=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "app/ changed between $BASE and $AFTER:"
+               git diff --stat "$BASE" "$AFTER" -- app/ | tail -n 20
+               echo "changed=true" >> "$GITHUB_OUTPUT" ;;
+            *) fail "git diff failed (exit $rc)." ;;
+          esac
+
+      - name: Ask mjqazi/Jamat to release the Android app
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          JAMAT_DISPATCH_TOKEN: ${{ secrets.JAMAT_DISPATCH_TOKEN }}
+          SITE_SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$JAMAT_DISPATCH_TOKEN" ]; then
+            echo "::error::Secret JAMAT_DISPATCH_TOKEN is not set in mjqazi/jummatime. Add a token that can create repository dispatches on mjqazi/Jamat (Settings > Secrets and variables > Actions). The site still publishes; the Android app was NOT released."
+            exit 1
+          fi
+          payload="$(jq -n --arg sha "$SITE_SHA" \
+            '{event_type: "jummatime-site-live", client_payload: {sha: $sha}}')"
+          status="$(curl -sS -o response.txt -w '%{http_code}' -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $JAMAT_DISPATCH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/mjqazi/Jamat/dispatches \
+            -d "$payload")"
+          if [ "$status" != "204" ]; then
+            cat response.txt
+            echo "::error::GitHub answered HTTP $status to the dispatch on mjqazi/Jamat. Check that JAMAT_DISPATCH_TOKEN is valid and has Contents write access to mjqazi/Jamat."
+            exit 1
+          fi
+          echo "Dispatched jummatime-site-live for $SITE_SHA to mjqazi/Jamat."
+          {
+            echo "## Android release requested"
+            echo "- Website commit: \`$SITE_SHA\`"
+            echo "- Watch it in mjqazi/Jamat > Actions > Auto-release JummaTime to Play (production)."
+          } >> "$GITHUB_STEP_SUMMARY"

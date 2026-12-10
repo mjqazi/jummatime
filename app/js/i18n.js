@@ -114,6 +114,8 @@ window.i18n = (() => {
     'scan.reading': 'Reading the timetable…',
     'scan.failed': 'Could not read the timetable. Try a closer, straighter photo.',
     'scan.unavailable': 'Photo reading is not available on this server yet.',
+    'scan.engineVision': 'Read by Google Vision',
+    'scan.engineLocal': 'Read on this phone (offline)',
     'scan.summaryTitle': 'Read from your photo',
     'scan.unchanged': 'unchanged',
     'scan.unread': 'not on board',
@@ -139,6 +141,7 @@ window.i18n = (() => {
     'scan.reason.lowDigits': 'digits unclear',
     // In-app viewfinder (js/timetable-capture.js)
     'scan.guide': 'Fit the board inside the frame. Hold still.',
+    'scan.photoUploadNotice': 'Photos are privately uploaded to improve time reading.',
     'scan.shutter': 'Take a pic',
     'scan.cancel': 'Cancel',
     'scan.capturing': 'Hold still…',
@@ -528,7 +531,7 @@ window.i18n = (() => {
       current = 'en';
     } else {
       try {
-        const res = await fetch(`/app/i18n/${lang}.json?v=29`);
+        const res = await fetch(`/app/i18n/${lang}.json?v=30`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const j = await res.json();
         // Layer the fetched strings over the EN baseline so untranslated

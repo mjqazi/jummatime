@@ -277,11 +277,18 @@ window.JAMAT_TIMETABLE_CAPTURE = (() => {
       <video class="scan-capture__video" playsinline muted autoplay></video>
       <div class="scan-capture__guide" aria-hidden="true"></div>
       <p class="scan-capture__hint"></p>
+      <p class="scan-capture__privacy" hidden></p>
       <div class="scan-capture__bar">
         <button type="button" class="btn btn--ghost scan-capture__cancel"></button>
         <button type="button" class="btn btn--primary scan-capture__shutter"></button>
       </div>`;
     root.querySelector('.scan-capture__hint').textContent = t('scan.guide', 'Fit the board inside the frame. Hold still.');
+    // Only the Android app uploads board photos (js/timetable-upload.js).
+    if (window.JAMAT_TIMETABLE_UPLOAD) {
+      const privacy = root.querySelector('.scan-capture__privacy');
+      privacy.textContent = t('scan.photoUploadNotice', 'Photos are privately uploaded to improve time reading.');
+      privacy.hidden = false;
+    }
     root.querySelector('.scan-capture__cancel').textContent = t('scan.cancel', 'Cancel');
     root.querySelector('.scan-capture__shutter').textContent = t('scan.shutter', 'Take a pic');
     return root;

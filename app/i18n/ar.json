@@ -325,5 +325,8 @@
   "prayer.jummah_2": "Jummah 2",
   "prayer.jummah_3": "Jummah 3",
   "drawer.submitTimes": "Submit Jummah or jamat times",
-  "next.emptyAnonHint": "Tap “Find the next Jummah near me” below to see your local options."
+  "next.emptyAnonHint": "Tap “Find the next Jummah near me” below to see your local options.",
+  "scan.engineVision": "قُرئ بواسطة Google Vision",
+  "scan.engineLocal": "قُرئ على هذا الهاتف (دون اتصال)",
+  "scan.photoUploadNotice": "تُرفع الصور بشكل خاص لتحسين قراءة الأوقات."
 }

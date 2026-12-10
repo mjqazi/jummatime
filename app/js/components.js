@@ -1432,6 +1432,7 @@ function normalizeTimetableScan(reading, opts) {
     stats: {
       ms: reading.stats && reading.stats.ms,
       medianDigitHeight: reading.stats && reading.stats.medianDigitHeight,
+      engine: reading.stats && reading.stats.engine,
       warped: !!(reading.panel && reading.panel.warped),
       is24h: boardIs24h,
       clockMatched: !!calibrated.clockMatched,
@@ -1539,11 +1540,28 @@ function keeperSourceHint(m) {
     : tx('keeper.hint.top', 'Top trusted');
 }
 
+// Which reader handled a board photo in the Android app: Vision when
+// online, the on-device reader when offline or when the server answers
+// 503 / scan_unavailable. The website always reads on the device.
+function resolveTimetableScanEngine({ online, remoteError } = {}) {
+  const unavailable = !!(remoteError && (
+    remoteError.status === 503
+    || remoteError.status === 0
+    || remoteError.payload?.error === 'scan_unavailable'
+    || remoteError.code === 'scan_unavailable'
+  ));
+  if (online === false || unavailable) {
+    return { engine: 'local', summaryKey: 'scan.engineLocal' };
+  }
+  return { engine: 'vision', summaryKey: 'scan.engineVision' };
+}
+
 window.JAMAT_RENDER = {
   scanTimingsDiff, scanDriftDescriptor,
   parseBoardClock, toPrayerTime24, resolveBoardClock,
   assignRowsToPrayers, normalizeTimetableScan, calibrateOnClock, scoreScanRow, SCAN_PRAYERS,
   shouldTryBracket, chooseScanResult, scanHasAnyReading,
+  resolveTimetableScanEngine,
   buildScanSubmissionExtras, clearScanSourceMarker,
   el, renderCard, renderTimingsTable, renderAmenities, renderKeeper,
   computeNextPrayer, computeNextJummah, clockParts, fmtDistance, fmt12, timingsFromMosque, hasCoordinates,

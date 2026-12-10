@@ -9,6 +9,7 @@
     "test:unit:watch": "jest --watch --config jest.unit.config.js"
   },
   "devDependencies": {
+    "fake-indexeddb": "^6.2.8",
     "jest": "^30.3.0",
     "jest-environment-jsdom": "^30.3.0",
     "jpeg-js": "^0.4.4",
