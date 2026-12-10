@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { createRequire } = require('module');
 const { execFileSync } = require('child_process');
+const { jummahWindow } = require('./jummah-window.js');
 const appRequire = createRequire(path.join(__dirname, '..', 'app', 'package.json'));
 const { JSDOM } = appRequire('jsdom');
 
@@ -289,6 +290,25 @@ const cities = combineCities(curatedCities, priorityCities);
     // seasons (Sheffield listed 16:00 in December).
     return minutes >= 11 * 60 + 30 && minutes <= 15 * 60 + 30;
   };
+  // Where the city's position is known, a time must also fall in today's
+  // real Jummah window there: from 5 minutes before true midday to the
+  // start of Asr (Hanafi). That drops summer times left up in winter
+  // (London 2:30 pm in December) and times before midday (Marseille
+  // 12:00). Rebuilding in another season recomputes the window.
+  const cityGeo = (() => {
+    const p = path.join(ROOT, 'data', 'city-geo.json');
+    return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
+  })();
+  const windows = new Map();
+  const inCityWindow = (slug, t) => {
+    const geo = cityGeo[slug];
+    if (!geo || typeof geo.lat !== 'number') return true;
+    if (!windows.has(slug)) windows.set(slug, jummahWindow(geo, new Date()));
+    const { noon, asr } = windows.get(slug);
+    const [h, mi] = String(t).trim().split(':').map(Number);
+    const minutes = h * 60 + mi;
+    return minutes >= noon - 5 && minutes <= asr;
+  };
   const isPlaceholderName = (name) => {
     const n = String(name || '').trim();
     return n.length < 4 || /^(masjid|mosque)$/i.test(n) || /^mosque \(osm (way|node|relation) \d+\)$/i.test(n) ||
@@ -303,7 +323,7 @@ const cities = combineCities(curatedCities, priorityCities);
     // typo) and rows whose name is only a map-import placeholder.
     const usable = times[city.slug]
       .map((m) => {
-        const kept = (m.jummahTimes || []).filter(plausibleJummahTime);
+        const kept = (m.jummahTimes || []).filter((t) => plausibleJummahTime(t) && inCityWindow(city.slug, t));
         dropped += (m.jummahTimes || []).length - kept.length;
         return Object.assign({}, m, { jummahTimes: kept });
       })
