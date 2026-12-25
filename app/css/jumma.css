@@ -112,6 +112,9 @@ body { background-image: none; }
 .hero { padding-top: 0.8rem; }
 .sun-tools { padding: 0.35rem 0; }
 .daily-times summary, .sun-tools summary { font-size: 0.82rem; color: var(--ink-4); }
+/* "All prayer times" sits on the dark green card: the grey above was too
+   faint to read there (about 3:1). */
+.next-card .daily-times summary { color: rgba(255, 255, 255, 0.78); }
 @media (max-width: 600px) { .headline--compact { font-size: 1.1rem; } }
 
 /* ── Directory cards: tighter, so four fit a phone screen ── */
@@ -121,6 +124,12 @@ body { background-image: none; }
 .card__meta { margin-top: 0.3rem; }
 .card__actions { margin-top: 0.3rem; }
 .card__navigate, .card__set-default { min-height: 36px; font-size: 0.82rem; }
+/* The buttons stay 36px tall to keep the cards short, but the area that
+   takes a tap is 44px. */
+.card__navigate::after, .card__set-default::after { content: ""; position: absolute; inset: -4px 0; }
+/* The chosen masjid and the others both read "My masjid"; a tick marks
+   the one that is already yours, in every language. */
+.card__set-default.is-default::before { content: "\2713"; margin-inline-end: 0.35em; }
 .card__jummah-time { font-size: 1.05rem; line-height: 1.3; }
 
 .foot__badge { margin: 0 0 0.6rem; }

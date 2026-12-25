@@ -162,4 +162,29 @@ describe('js/auth-exchange.js', () => {
       expect(() => authExchange.clearStoredAppJwt()).not.toThrow();
     });
   });
+
+  describe('isAppJwtExpired', () => {
+    const b64url = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64')
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const jwt = (payload) => `${b64url({ alg: 'HS256' })}.${b64url(payload)}.sig`;
+    const NOW = 1_800_000_000_000;
+
+    it('is true once the exp time has passed', () => {
+      expect(authExchange.isAppJwtExpired(jwt({ exp: NOW / 1000 - 1 }), NOW)).toBe(true);
+      expect(authExchange.isAppJwtExpired(jwt({ exp: NOW / 1000 }), NOW)).toBe(true);
+    });
+
+    it('is false while the token is still valid', () => {
+      expect(authExchange.isAppJwtExpired(jwt({ exp: NOW / 1000 + 60 }), NOW)).toBe(false);
+    });
+
+    it('is false for anything it cannot read, so nobody is signed out by mistake', () => {
+      expect(authExchange.isAppJwtExpired('', NOW)).toBe(false);
+      expect(authExchange.isAppJwtExpired(null, NOW)).toBe(false);
+      expect(authExchange.isAppJwtExpired('not-a-jwt', NOW)).toBe(false);
+      expect(authExchange.isAppJwtExpired('a.%%%.c', NOW)).toBe(false);
+      expect(authExchange.isAppJwtExpired(jwt({ sub: 'u1' }), NOW)).toBe(false);
+      expect(authExchange.isAppJwtExpired(jwt({ exp: 'soon' }), NOW)).toBe(false);
+    });
+  });
 });

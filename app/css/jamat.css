@@ -2032,6 +2032,15 @@ em { font-family: var(--display); font-style: italic; font-weight: 500; }
   transform: none;
 }
 
+/* One quiet line above the list saying what the list is. */
+.dir-hint {
+  margin: 0.2rem 0 0.7rem;
+  color: var(--ink-3);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.dir-hint[hidden] { display: none; }
+
 .empty {
   text-align: center;
   padding: 2.5rem 1rem;
@@ -3111,6 +3120,22 @@ em { font-family: var(--display); font-style: italic; font-weight: 500; }
   text-align: center;
 }
 .login-status[hidden] { display: none; }
+/* Why sign-in is being asked for ("Sign in to save this masjid."). Calm,
+   not an error: it sits where the user is looking, above the buttons. */
+.login-reason {
+  margin: 0.2rem 0 0.9rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--green) 9%, transparent);
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.4;
+  text-align: start;
+}
+.login-reason[hidden], #login-intro[hidden] { display: none; }
+#login-intro { margin-bottom: 0.9rem; }
+/* Sign-in buttons: a full 44px to tap. */
+#login-modal .btn { min-height: 44px; }
 /* Sign-in can be asked for from inside a full-screen sheet (z-index 110);
    it has to sit above it or the sheet's scrim swallows every tap. */
 #login-modal { z-index: 130; }
@@ -3238,9 +3263,10 @@ em { font-family: var(--display); font-style: italic; font-weight: 500; }
   margin: 0 0 0.4rem;
   letter-spacing: -0.01em;
 }
+/* 44px so the × is easy to hit with a thumb; the glyph stays the same size. */
 .modal__close {
-  position: absolute; top: 0.5rem; right: 0.6rem;
-  width: 32px; height: 32px;
+  position: absolute; top: 0.2rem; right: 0.25rem;
+  width: 44px; height: 44px;
   font-size: 1.4rem;
   display: grid; place-items: center;
   border-radius: 50%;
@@ -3283,7 +3309,7 @@ em { font-family: var(--display); font-style: italic; font-weight: 500; }
   color: var(--m3-on-surface-variant);
 }
 
-#login-modal .modal__card h2 { padding-inline-end: 1.4rem; letter-spacing: 0; }
+#login-modal .modal__card h2 { padding-inline-end: 2rem; letter-spacing: 0; }
 .signup-email { overflow-wrap: anywhere; margin: 1rem 0; }
 .signup-actions { display: grid; gap: 0.6rem; }
 .signup-actions .btn { white-space: normal; min-height: 44px; }

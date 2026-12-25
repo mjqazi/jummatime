@@ -93,6 +93,48 @@ window.i18n = (() => {
     'card.isDefault': '✓ Default',
     'card.verified': 'Verified',
     'toast.sessionExpired': 'Your session expired. Please sign in again.',
+    'toast.sessionEnded': "You've been signed out. Sign in again when you're ready.",
+    'login.sessionEnded': 'You were signed out. Sign in again to carry on.',
+    'login.intro': 'Sign in to save masjids and to add or correct prayer times. You can look up times without an account.',
+    'login.passwordHintPlain': 'New here? Type your email and a password of 8 or more characters, then tap Create account.',
+    'login.waitingGoogle': 'Choose your Google account to continue…',
+    'login.err.credentials': "That email or password isn't right. Check them and try again.",
+    'login.err.server': 'Something went wrong on our side. Please try again in a minute.',
+    'login.err.signIn': "We couldn't sign you in. Please try again.",
+    'login.err.signUp': "We couldn't create your account. Please try again.",
+    'login.err.androidSetup': "Google sign-in isn't working in this version of the app yet. Please use email and password for now.",
+    'signin.why.shared': 'Everyone sees this, so we ask who is changing it.',
+    'signin.why.favorite': 'Sign in to save this masjid. Your saved masjids follow you to any device.',
+    'signin.why.suggest': 'Sign in to suggest a time change.',
+    'signin.why.nudge': 'Sign in to send this time change.',
+    'signin.why.addMasjid': 'Sign in to add this masjid.',
+    'signin.why.editMasjid': 'Sign in to edit this masjid.',
+    'signin.why.closeMasjid': 'Sign in to mark this masjid as permanently closed.',
+    'signin.why.reopenMasjid': 'Sign in to mark this masjid as open again.',
+    'signin.why.followKeeper': 'Sign in to choose whose times you see.',
+    'signin.why.withdrawKeeper': 'Sign in to stop keeping the times for this masjid.',
+    'signin.why.submitTimes': 'Sign in to add prayer times.',
+    'signin.why.scan': 'Sign in to add times from a photo.',
+    'signin.why.enterTimes': 'Sign in to enter the times.',
+    'err.offline': 'check your connection and try again',
+    'err.server': 'something went wrong on our side, please try again in a minute',
+    'err.signedOut': "you've been signed out, please sign in again",
+    'err.tooMany': 'too many tries, please wait a minute',
+    'dir.hintPreview': 'A few masjids from our list. Tap “Jummah near me” to see the ones close to you, or search by name or city.',
+    'dir.hintNear': 'Masjids near you',
+    'dir.emptyNear': 'No masjid is listed near you yet. Open the map and tap “Add a masjid” to add yours.',
+    'locate.blocked': 'Location is turned off for this site. Allow it in your browser settings, or search by city instead.',
+    'locate.unavailable': "We couldn't find where you are. Try again, or search by city instead.",
+    'locate.unsupported': 'This browser cannot share your location. Search by city instead.',
+    'locate.none': 'No masjid is listed within 100 km yet. Tap “Add a masjid” to add yours.',
+    'locate.foundOne': '1 masjid within {km} km',
+    'locate.foundMany': '{n} masjids within {km} km',
+    'map.moreOne': '1 more masjid in this area',
+    'map.moreMany': '{n} more masjids in this area',
+    'reminders.blocked': 'Notifications are turned off for JummaTime. Allow them in your browser or phone settings to get reminders.',
+    'dir.emptySearch': 'No masjid matches your search. Check the spelling, or try the city name.',
+    'dir.emptySaved': 'No saved masjids yet. Open a masjid and tap “Save to favorites”.',
+    'dir.emptySavedSignedOut': 'Sign in to see your saved masjids.',
     'next.refresh': 'Refresh times',
     'next.refreshAria': 'Pull the latest jamat times from the server',
     'next.refreshOk': 'Times updated.',
@@ -521,6 +563,17 @@ window.i18n = (() => {
     return jummaCopy;
   }
 
+  const UNTIL_TRANSLATED = {
+    'login.intro': 'login.body',
+    'toast.sessionEnded': 'toast.sessionExpired',
+    'login.sessionEnded': 'toast.sessionExpired',
+    'dir.emptySearch': 'dir.empty',
+    'dir.emptySaved': 'dir.empty',
+    'dir.emptyNear': 'dir.empty',
+    'locate.blocked': 'toast.locateFail',
+    'locate.unavailable': 'toast.locateFail',
+  };
+
   function detect() {
     const explicit = new URLSearchParams(location.search).get('lang') || document.documentElement.dataset.appLanguage;
     if (SUPPORTED.includes(explicit)) return explicit;
@@ -546,6 +599,12 @@ window.i18n = (() => {
         // Layer the fetched strings over the EN baseline so untranslated
         // keys still render in English instead of showing the raw key.
         strings = { ...EN, ...j, ...(copy[lang] || {}) };
+        // Newer, clearer English sentences that are not translated yet:
+        // show the older translated sentence in the reader's language
+        // instead of English, until a translation of the new one exists.
+        for (const [newKey, oldKey] of Object.entries(UNTIL_TRANSLATED)) {
+          if (!(newKey in j) && typeof j[oldKey] === 'string' && j[oldKey]) strings[newKey] = j[oldKey];
+        }
         current = lang;
       } catch (e) {
         console.warn(`i18n: failed to load ${lang}, falling back to en`, e);

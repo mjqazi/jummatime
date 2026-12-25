@@ -203,8 +203,17 @@
     wireLoadRetry();
     renderQazaSummary();
 
-    await loadProfile();
-    await loadFavorites();
+    // While the page is still loading the user has not asked for anything,
+    // so a session that ran out is tidied up without an error message. The
+    // sign-in window explains it the next time it opens.
+    view.booting = true;
+    dropExpiredSessionQuietly();
+    try {
+      await loadProfile();
+      await loadFavorites();
+    } finally {
+      view.booting = false;
+    }
     await loadInitialList();
     await applyDiscoveryParams();
     hydrateDefaultMosque();
@@ -392,13 +401,26 @@
   // succeeds: the login modal sits on top of whatever screen the user was
   // on, so their form state survives, and the callback re-runs the action
   // they originally tapped instead of dumping them on a reset screen.
-  function requireSignIn(actionLabel, resumeAfterLogin = null) {
+  // `reasonKey` is an i18n key holding a whole sentence ("Sign in to save
+  // this masjid."). It is shown inside the sign-in window, where the user
+  // is looking, not in a toast underneath it.
+  function requireSignIn(reasonKey, resumeAfterLogin = null) {
     if (getEmail()) return true;
     view.pendingAuthAction = typeof resumeAfterLogin === 'function' ? resumeAfterLogin : null;
-    toast(`Sign in to ${actionLabel}`);
     pushHash('login');
-    openLoginInternal();
+    openLoginInternal(signInReasonText(reasonKey));
     return false;
+  }
+
+  // Reasons that only touch the user's own things; every other gated
+  // action changes times or details that everyone sees.
+  const PERSONAL_SIGN_IN_REASONS = new Set(['signin.why.favorite', 'signin.why.followKeeper']);
+  function signInReasonText(reasonKey) {
+    const tr = window.i18n?.t;
+    if (!reasonKey || !tr) return '';
+    const reason = tr(reasonKey);
+    if (!reason || reason === reasonKey) return '';
+    return PERSONAL_SIGN_IN_REASONS.has(reasonKey) ? reason : `${reason} ${tr('signin.why.shared')}`;
   }
 
   // Return to the home base view (hero + directory list) from any overlay.
@@ -566,6 +588,38 @@
   // api.js already wiped the token+user from localStorage; we just need
   // to refresh the UI so the auth button stops claiming we're signed in
   // and the next protected action prompts the login modal.
+  // The stored session says by itself that it has run out (30 days): sign
+  // out locally before any request is sent with it, so the page never
+  // shows the account name and then takes it away with an error.
+  function dropExpiredSessionQuietly() {
+    try {
+      const exch = window.authExchange;
+      const token = exch?.getStoredAppJwt?.();
+      // 12 hours' leeway so a phone whose clock runs fast isn't signed
+      // out at every launch; the server's own 401 still covers the gap.
+      if (!token || !exch?.isAppJwtExpired?.(token, Date.now() - 12 * 60 * 60 * 1000)) return false;
+      const hadAccount = !!getEmail();
+      exch.clearStoredAppJwt();
+      setEmail(null);
+      view.me = null;
+      view.favorites = [];
+      try { window.JAMAT_TIMETABLE_UPLOAD?.dropOtherAccounts?.().catch(() => {}); } catch {}
+      // auth.js loads as a module and may not be here yet; its own load
+      // is awaited inside signOut(), so a late call still clears Google's
+      // side and no request falls back to that token.
+      const dropGoogle = () => { try { window.auth?.signOut?.().catch(() => {}); } catch {} };
+      if (window.auth) dropGoogle(); else window.addEventListener('load', dropGoogle, { once: true });
+      view.sessionEndedQuietly = hadAccount;
+      refreshAuthBtn();
+      // Missed-prayer counts are kept per account; redraw them for the
+      // signed-out state.
+      try { renderQazaDrawer(); renderQazaSummary(); } catch {}
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function wireAuthExpired() {
     let lastToastAt = 0;
     window.addEventListener('jamat:auth-expired', () => {
@@ -581,12 +635,19 @@
       try { refreshInbox(); } catch {}
       try { renderActivePanel(); } catch {}
       try { renderQazaDrawer(); renderQazaSummary(); } catch {}
+      // Found while the page was loading: the user did nothing, so no
+      // message pops up. The account button already reads "Sign in", and
+      // the sign-in window says why when it is next opened.
+      if (view.booting) {
+        view.sessionEndedQuietly = true;
+        return;
+      }
       // Throttle the toast so a burst of parallel 401s (favorites +
-      // notifications + profile firing on boot) doesn't spam the user.
+      // notifications + profile) doesn't spam the user.
       const now = Date.now();
       if (now - lastToastAt > 5000) {
         lastToastAt = now;
-        toast(window.i18n?.t('toast.sessionExpired') ?? 'Your session expired. Please sign in again.');
+        toast(window.i18n?.t('toast.sessionEnded') ?? "You've been signed out. Sign in again when you're ready.", 6000);
       }
     });
   }
@@ -598,8 +659,10 @@
     if (passwordInput) {
       passwordInput.required = !canUseDevAuth;
     }
-    if (passwordHint && !canUseDevAuth) {
-      passwordHint.textContent = window.i18n?.t('login.passwordHintProd') ?? 'Use your password, or continue with Google if available.';
+    // Local development only: say that an email alone is enough there.
+    if (passwordHint && canUseDevAuth) {
+      passwordHint.removeAttribute('data-i18n');
+      passwordHint.textContent = window.i18n?.t('login.passwordHint') ?? 'Email-only sign-in is available in local development only.';
     }
 
     authBtn.addEventListener('click', () => {
@@ -612,7 +675,13 @@
     });
 
     accountLogout?.addEventListener('click', () => {
-      signOutCurrentUser().catch((err) => toast(`Sign-out error: ${err.message || err}`));
+      // Everything that matters (the stored session) is cleared before
+      // anything in there can fail, so a late hiccup is not the user's
+      // problem: log it and leave the signed-out screen as it is.
+      signOutCurrentUser().catch((err) => {
+        console.warn('Sign-out cleanup failed:', err);
+        refreshAuthBtn();
+      });
     });
 
     document.addEventListener('click', (e) => {
@@ -673,7 +742,10 @@
         }
         await afterSignIn(email);
       } catch (err) {
-        if (view.loginAttempt === attempt) setLoginStatus(`Sign-in error: ${err.message || 'unknown'}`);
+        if (view.loginAttempt === attempt) {
+          console.warn('Sign-in failed:', err);
+          setLoginStatus(passwordSignInMessage(err, 'login.err.signIn'));
+        }
       } finally {
         if (view.loginAttempt === attempt) {
           attempt.busy = false;
@@ -697,7 +769,8 @@
         await completePasswordSignIn(res, attempt);
       } catch (err) {
         if (view.loginAttempt !== attempt) return;
-        toast(err.status === 409 ? window.i18n.t('login.existingAccount') : `Sign-up error: ${err.message || 'unknown'}`);
+        if (err.status !== 409) console.warn('Sign-up failed:', err);
+        toast(err.status === 409 ? window.i18n.t('login.existingAccount') : passwordSignInMessage(err, 'login.err.signUp'), 6000);
         if (err.status === 409) resetLoginStep();
       } finally {
         if (view.loginAttempt === attempt) {
@@ -750,6 +823,26 @@
     return /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|Snapchat|; wv\)/i.test(navigator.userAgent || '');
   }
 
+  // Plain words for a failed email + password sign-in or sign-up. The
+  // server's own sentence is kept only for a request it rejected as
+  // wrong (4xx); connection and server faults get our wording.
+  function passwordSignInMessage(err, fallbackKey) {
+    const tr = (key, fallback) => window.i18n?.t(key) ?? fallback;
+    const status = err?.status;
+    const msg = String(err?.message || '');
+    if (status === 0 || /network error|failed to fetch|load failed/i.test(msg)) {
+      return tr('login.err.network', 'Could not reach the sign-in service. Check your connection and try again.');
+    }
+    if (status === 401) return tr('login.err.credentials', "That email or password isn't right. Check them and try again.");
+    if (status === 429) return tr('login.err.tooMany', 'Too many attempts. Wait a minute and try again.');
+    if (status === 403) return tr('login.err.disabled', 'This account cannot sign in. Contact us if you think this is a mistake.');
+    if (status >= 500) return tr('login.err.server', 'Something went wrong on our side. Please try again in a minute.');
+    if (status >= 400 && msg && msg.length <= 140) return msg;
+    // Our own already-translated sentence (it has no status code).
+    if (msg && msg === window.i18n?.t('login.signupCheckFailed')) return msg;
+    return tr(fallbackKey, "We couldn't sign you in. Please try again.");
+  }
+
   function googleSignInMessage(err) {
     const t = (key, fallback) => window.i18n?.t(key) ?? fallback;
     const code = err?.code || '';
@@ -772,11 +865,18 @@
     if (code === 'auth/user-disabled' || err?.status === 403) {
       return t('login.err.disabled', 'This account cannot sign in. Contact us if you think this is a mistake.');
     }
-    if (/not registered to use OAuth2\.0|package name and SHA-1/i.test(msg)) {
-      console.error('Google sign-in Android OAuth configuration failed:', err);
-      return 'Google sign-in is not configured for this Android build. Add this app signing SHA-1 in Firebase and reinstall.';
+    // Setup faults in the Android build. The user cannot fix these, so
+    // the technical detail goes to the log and they are pointed at the
+    // way that does work.
+    if (/not registered to use OAuth2\.0|package name and SHA-1|plugin missing|not configured for this Android build|DEVELOPER_ERROR/i.test(msg)) {
+      console.error('Google sign-in Android configuration failed:', err);
+      return t('login.err.androidSetup', "Google sign-in isn't working in this version of the app yet. Please use email and password for now.");
     }
-    return `${t('login.err.generic', 'Google sign-in did not finish. Please try again.')}${msg ? ` (${msg})` : ''}`;
+    if (err?.status >= 500) {
+      return t('login.err.server', 'Something went wrong on our side. Please try again in a minute.');
+    }
+    console.error('Google sign-in failed:', err);
+    return t('login.err.generic', 'Google sign-in did not finish. Please try again.');
   }
 
   function isSignInCancel(err) {
@@ -808,6 +908,9 @@
     // are disabled after the call for the same reason.
     const pending = window.auth.signInWithGoogle();
     setLoginBusy(true);
+    // Say what is happening while Google's window is open; otherwise the
+    // greyed-out form looks frozen.
+    setLoginStatus(window.i18n?.t('login.waitingGoogle') ?? 'Choose your Google account to continue…', 'info');
     let firebaseSignedIn = false;
     try {
       const credential = await pending;
@@ -861,6 +964,7 @@
     // path clears view.pendingAuthAction (that's the user-cancel path).
     const resume = view.pendingAuthAction;
     view.pendingAuthAction = null;
+    view.sessionEndedQuietly = false;
     refreshAuthBtn();
     migrateAnonymousQazaToOwner();
     renderQazaDrawer();
@@ -907,8 +1011,25 @@
     await afterSignIn(res.user.email);
   }
 
-  function openLoginInternal() {
+  // `reason` is one plain sentence saying why sign-in is being asked for
+  // ("Sign in to save this masjid."). With none given, a session that
+  // ended by itself is explained here instead, once.
+  function openLoginInternal(reason = '') {
     resetLoginStep();
+    const reasonEl = document.getElementById('login-reason');
+    const introEl = document.getElementById('login-intro');
+    let why = typeof reason === 'string' ? reason : '';
+    if (!why && view.sessionEndedQuietly) {
+      why = window.i18n?.t('login.sessionEnded') ?? 'You were signed out. Sign in again to carry on.';
+    }
+    view.sessionEndedQuietly = false;
+    if (reasonEl) {
+      reasonEl.textContent = why;
+      reasonEl.hidden = !why;
+    }
+    // The general "what an account is for" line only when nothing more
+    // specific is being said.
+    if (introEl) introEl.hidden = !!why;
     // Retry a failed SDK load now, so the Google tap can open its popup
     // immediately instead of waiting on the network.
     window.auth?.init?.().catch(() => {});
@@ -925,6 +1046,10 @@
     resetLoginStep();
     loginForm.elements.password.value = '';
     loginModal.setAttribute('aria-hidden', 'true');
+    const reasonEl = document.getElementById('login-reason');
+    if (reasonEl) { reasonEl.textContent = ''; reasonEl.hidden = true; }
+    const introEl = document.getElementById('login-intro');
+    if (introEl) introEl.hidden = false;
     // Closing without signing in abandons the interrupted action — don't
     // let it fire on a later, unrelated sign-in.
     view.pendingAuthAction = null;
@@ -1014,6 +1139,7 @@
         // Hide automated-test fixtures (e.g. "E2E Test Masjid …") that
         // leak from the test DB into the user-visible list.
         view.nearby = (res.data || []).filter(m => !R.isTestFixture(m));
+        view.nearbySource = 'preview';
         view.initialLoadFailed = false;
         directoryListGeneration.nearby++;
         panLoadedNearbyIds.clear();
@@ -2322,7 +2448,7 @@
   let sendSuggestionInFlight = false;
   async function sendSuggestion() {
     if (sendSuggestionInFlight) return;
-    if (!requireSignIn('suggest a timing update', () => sendSuggestion())) return;
+    if (!requireSignIn('signin.why.suggest', () => sendSuggestion())) return;
     const m = document.getElementById('suggest-modal');
     const keeper = suggestState.composeTarget;
     if (!keeper || !view.selected) return;
@@ -2592,7 +2718,7 @@
           if (!prefs.prayerEnabled[prayer]) {
             const ok = await window.reminders.ensurePermission();
             if (!ok) {
-              toast('Notification permission needed for reminders');
+              toast(window.i18n?.t('reminders.blocked') ?? 'Notifications are turned off for JummaTime. Allow them in your browser or phone settings to get reminders.', 7000);
               input.value = '';
               return;
             }
@@ -2622,7 +2748,7 @@
           if (remindersNeedChosenDefault()) return;
           const ok = await window.reminders.ensurePermission();
           if (!ok) {
-            toast('Notification permission needed for reminders');
+            toast(window.i18n?.t('reminders.blocked') ?? 'Notifications are turned off for JummaTime. Allow them in your browser or phone settings to get reminders.', 7000);
             return;
           }
         }
@@ -2784,7 +2910,7 @@
         }
       } catch (err) {
         const tpl = window.i18n?.t('next.refreshFail', { err: err.message });
-        toast(tpl && !tpl.includes('{err}') ? tpl : `Couldn't refresh: ${err.message}`);
+        toast(tpl && !tpl.includes('{err}') ? tpl : `Couldn't refresh: ${errText(err)}`);
       } finally {
         btn.classList.remove('is-spinning');
         btn.disabled = false;
@@ -2908,7 +3034,7 @@
         indicator.classList.add('is-loading');
         indicator.classList.remove('is-armed');
         const done = refreshTarget?.type === 'drawer'
-          ? refreshOpenDrawer().catch(err => toast(`Couldn't refresh: ${err.message}`))
+          ? refreshOpenDrawer().catch(err => toast(`Couldn't refresh: ${errText(err)}`))
           : Promise.resolve().then(() => { try { heroEls.refresh && heroEls.refresh.click(); } catch {} });
         done.finally(() => { refreshTarget = null; });
         setTimeout(reset, 1200);
@@ -3212,7 +3338,7 @@
           renderActivePanel();
           hydrateDirectoryTimings(view.searchResults);
         } catch (err) {
-          if (requestRevision === revision) toast(`Search failed: ${err.message}`);
+          if (requestRevision === revision) toast(`Search failed: ${errText(err)}`);
         }
       }, 250);
     });
@@ -3264,13 +3390,14 @@
     try {
       const mosques = await api.getNearbyMosques(lat, lng, 25);
       view.nearby = mosques.filter(m => !R.isTestFixture(m));
+      view.nearbySource = 'near';
       view.initialLoadFailed = false;
       directoryListGeneration.nearby++;
       panLoadedNearbyIds.clear();
       renderActivePanel();
       await openMap({ lat, lng });
     } catch (err) {
-      toast(`Search failed: ${err.message}`);
+      toast(`Search failed: ${errText(err)}`);
     }
   }
 
@@ -3295,6 +3422,30 @@
     const loadError = $('#load-error');
     if (loadError) loadError.hidden = !loadFailed;
     $('#empty-state').hidden = filtered.length > 0 || loadFailed;
+    // Say which kind of "nothing" this is: a search with no match, a
+    // Saved list that needs sign-in, or a Saved list with nothing in it.
+    const emptyText = $('#empty-text');
+    const searching = !!(view.filter || (view.activeTab !== 'favorites' && view.searchResults !== null));
+    const setCopy = (el, key) => {
+      el.setAttribute('data-i18n', key);
+      const text = window.i18n?.t(key);
+      if (text && text !== key) el.textContent = text;
+    };
+    if (emptyText && !filtered.length) {
+      setCopy(emptyText, view.activeTab === 'favorites'
+        ? (!getEmail() ? 'dir.emptySavedSignedOut' : (view.filter && view.favorites.length ? 'dir.emptySearch' : 'dir.emptySaved'))
+        : (searching ? 'dir.emptySearch' : (view.nearbySource === 'near' ? 'dir.emptyNear' : 'dir.empty')));
+    }
+    // One line above the list saying what the list is. Without it a
+    // first-time visitor sees ten masjids from other cities and cannot
+    // tell whether they are meant to be nearby.
+    const hint = $('#dir-hint');
+    if (hint) {
+      const show = view.activeTab === 'nearby' && !searching && filtered.length > 0
+        && (view.nearbySource === 'preview' || view.nearbySource === 'near');
+      hint.hidden = !show;
+      if (show) setCopy(hint, view.nearbySource === 'near' ? 'dir.hintNear' : 'dir.hintPreview');
+    }
   }
 
   function makeCard(m) {
@@ -3399,7 +3550,7 @@
         renderActivePanel();
         toast(`${m.name} is now your default`);
       } catch (err) {
-        toast(`${m.name} set locally — server sync failed: ${err.message}`);
+        toast(`${m.name} set locally — server sync failed: ${errText(err)}`);
       }
     } else {
       toast(`${m.name} is now your default on this device`);
@@ -3439,7 +3590,7 @@
       // 2) Try to get their location in parallel. If we can't, the map is
       //    still useful — it shows all known mosques.
       if (!navigator.geolocation) {
-        return toast('Your browser doesn\'t support location. Showing all masjids.');
+        return toast(window.i18n?.t('locate.unsupported') ?? 'This browser cannot share your location. Search by city instead.', 6000);
       }
 
       // 3) Detect insecure-context up front so the toast is honest.
@@ -3467,6 +3618,7 @@
             }
             // Drop e2e test fixtures that share the same DB.
             view.nearby = mosques.filter(m => !R.isTestFixture(m));
+            view.nearbySource = 'near';
             view.initialLoadFailed = false;
             directoryListGeneration.nearby++;
             panLoadedNearbyIds.clear();
@@ -3475,23 +3627,25 @@
             populateMapList();
             // NOTE: do NOT call setView here — populateMap already fitBounds
             //       around user + mosques. Forcing setView would undo it.
+            const tr = (key, params, fallback) => window.i18n?.t(key, params) ?? fallback;
             if (mosques.length === 0) {
-              toast(`No mosques in our directory within 100km. Add one via "Submit a timing update".`);
+              toast(tr('locate.none', null, 'No masjid is listed within 100 km yet. Tap “Add a masjid” to add yours.'), 7000);
+            } else if (mosques.length === 1) {
+              toast(tr('locate.foundOne', { km: radiusUsed }, `1 masjid within ${radiusUsed} km`));
             } else {
-              toast(`${mosques.length} mosque${mosques.length === 1 ? '' : 's'} within ${radiusUsed}km`);
+              toast(tr('locate.foundMany', { n: mosques.length, km: radiusUsed }, `${mosques.length} masjids within ${radiusUsed} km`));
             }
           } catch (err) {
-            toast(`Search failed: ${err.message}`);
+            toast(`Search failed: ${errText(err)}`);
           }
         },
         (err) => {
           // err.code: 1=PERMISSION_DENIED, 2=POSITION_UNAVAILABLE, 3=TIMEOUT
-          const reasons = {
-            1: 'Location permission was blocked.',
-            2: 'Couldn\'t determine your location.',
-            3: 'Location lookup timed out.',
-          };
-          toast(reasons[err.code] || `Location error: ${err.message}`);
+          // Say what to do next, not only what went wrong: the map behind
+          // this message still works, and so does searching by city.
+          const blocked = window.i18n?.t('locate.blocked') ?? 'Location is turned off for this site. Allow it in your browser settings, or search by city instead.';
+          const unavailable = window.i18n?.t('locate.unavailable') ?? "We couldn't find where you are. Try again, or search by city instead.";
+          toast(err.code === 1 ? blocked : unavailable, 7000);
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
       );
@@ -3555,7 +3709,7 @@
         $('#addform-help')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
         return;
       }
-      if (!requireSignIn('add a masjid', () => addForm.requestSubmit())) return;
+      if (!requireSignIn('signin.why.addMasjid', () => addForm.requestSubmit())) return;
       const submitBtn = addForm.querySelector('button[type="submit"]');
       const fd = new FormData(addForm);
       const captchaAnswer = fd.get('captchaAnswer')?.toString().trim();
@@ -3599,7 +3753,7 @@
         await openDetail(created.id);
         openSubmitForm({ scroll: true });
       } catch (err) {
-        toast(`Couldn't add masjid: ${err.message}`);
+        toast(`Couldn't add masjid: ${errText(err)}`);
         if (/human check|captcha/i.test(err.message || '')) refreshAddCaptcha();
       } finally {
         if (submitBtn) submitBtn.disabled = false;
@@ -3921,6 +4075,9 @@
 
     if (newOnes.length > 0) {
       view.nearby = [...view.nearby, ...newOnes];
+      // Masjids pulled in by moving the map can be anywhere, so the list
+      // is no longer "near you".
+      if (newOnes.length) view.nearbySource = 'map';
       newOnes.forEach(m => panLoadedNearbyIds.add(m.id));
     }
     // Markers are pruned on pan while list entries are not, so (re)add a pin
@@ -3937,8 +4094,13 @@
     // well out of view; the nearby list itself is left as the user saw it.
     pruneNearbyToViewport();
     populateMapList();
-    if (newOnes.length > 0) {
-      toast(`+${newOnes.length} mosque${newOnes.length === 1 ? '' : 's'} in this area`);
+    // A passing count; it must not wipe a message the user needs to read
+    // (location turned off, nothing found), which shares the same slot.
+    if (newOnes.length > 0 && $('#toast').hidden) {
+      const tr = (key, params, fallback) => window.i18n?.t(key, params) ?? fallback;
+      toast(newOnes.length === 1
+        ? tr('map.moreOne', null, '1 more masjid in this area')
+        : tr('map.moreMany', { n: newOnes.length }, `${newOnes.length} more masjids in this area`));
     }
   }
 
@@ -4371,7 +4533,7 @@
 
   async function sendNudge() {
     if (!view.selected || !nudgeState.keeper) return;
-    if (!requireSignIn('send a timing nudge', () => sendNudge())) return;
+    if (!requireSignIn('signin.why.nudge', () => sendNudge())) return;
     const proposed = nudgeState.proposed || {};
     const keeper = nudgeState.keeper;
     const timings = Object.keys(proposed).reduce((acc, key) => {
@@ -4506,7 +4668,7 @@
         toast(`${AMENITY_LABELS[kind] || 'Masjid detail'} rating published.`);
         return;
       } catch (err) {
-        toast(`Saved on this device. Publish failed: ${err.message}`);
+        toast(`Saved on this device. Publish failed: ${errText(err)}`);
         return;
       }
     }
@@ -4823,7 +4985,7 @@
 
   async function saveMosqueDetails() {
     if (!view.selected || !drawerEls.editForm) return;
-    if (!requireSignIn('edit this masjid', () => saveMosqueDetails())) return;
+    if (!requireSignIn('signin.why.editMasjid', () => saveMosqueDetails())) return;
     if (!canEditMosque(view.selected)) return toast('Only the contributor, first namer, or highest-rated time keeper can edit this masjid name.');
 
     const form = drawerEls.editForm;
@@ -4851,7 +5013,7 @@
       drawerEls.editForm.hidden = true;
       toast(`Updated ${updated.name}`);
     } catch (err) {
-      toast(`Update failed: ${err.message}`);
+      toast(`Update failed: ${errText(err)}`);
     } finally {
       if (saveBtn) saveBtn.disabled = false;
     }
@@ -4862,7 +5024,7 @@
     const isClosing = status === 'closed';
     const allowed = isClosing ? view.selected.canClose : view.selected.canReactivate;
     if (!requireSignIn(
-      isClosing ? 'mark this masjid as permanently closed' : 'reactivate this masjid',
+      isClosing ? 'signin.why.closeMasjid' : 'signin.why.reopenMasjid',
       () => setMosqueOpenStatus(status)
     )) return;
     if (!allowed) {
@@ -4907,7 +5069,7 @@
       const replacement = statusResult.replacementKeeperName ? ` ${R.prettifyPersonName(statusResult.replacementKeeperName)} is now the default time keeper.` : '';
       toast(isClosing ? `Masjid marked permanently closed.${replacement} People can still vote/select time keepers.` : 'Masjid reactivated.');
     } catch (err) {
-      toast(`Status update failed: ${err.message}`);
+      toast(`Status update failed: ${errText(err)}`);
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -4982,10 +5144,10 @@
     } catch (err) {
       if (cached) {
         // Keep the cached drawer up; just let the user know we're offline.
-        toast(`Showing saved data — couldn't refresh: ${err.message}`);
+        toast(`Showing saved data — couldn't refresh: ${errText(err)}`);
         loadContributors(id);
       } else {
-        toast(`Couldn't load masjid: ${err.message}`);
+        toast(`Couldn't load masjid: ${errText(err)}`);
       }
     }
   }
@@ -5033,7 +5195,7 @@
     if (favoriteInFlight || !view.selected) return;
     // Favorites currently live server-side only — gate them. (Future:
     // refactor to local-first like default mosque + reminders.)
-    if (!requireSignIn('save favorites', () => toggleFavoriteFromDrawer())) return;
+    if (!requireSignIn('signin.why.favorite', () => toggleFavoriteFromDrawer())) return;
     const target = view.selected;
     favoriteInFlight = true;
     try {
@@ -5049,7 +5211,7 @@
       renderActivePanel();
       toast(saved ? `Saved ${target.name}` : 'Removed from favorites');
     } catch (err) {
-      toast(`Favorite failed: ${err.message}`);
+      toast(`Favorite failed: ${errText(err)}`);
     } finally {
       favoriteInFlight = false;
     }
@@ -5075,7 +5237,7 @@
       // Server returns 400 if you try to vote on your own submission; surface that.
       toast(err.status === 400 && /own submission/i.test(err.message)
         ? "Can't vote on your own submission"
-        : `Vote failed: ${err.message}`);
+        : `Vote failed: ${errText(err)}`);
     } finally {
       voteInFlight = false;
     }
@@ -5088,7 +5250,7 @@
   async function followKeeper(mosqueId, keeperUserId) {
     if (followInFlight) return;
     if (!view.selected) return;
-    if (!requireSignIn("choose which time keeper's timings to use", () => followKeeper(mosqueId, keeperUserId))) return;
+    if (!requireSignIn('signin.why.followKeeper', () => followKeeper(mosqueId, keeperUserId))) return;
     const wasFollowing = view.selected.preferredKeeperId === keeperUserId;
     const priorKeeperId = view.selected.preferredKeeperId;
     followInFlight = true;
@@ -5133,7 +5295,7 @@
         ? "Stopped using this time keeper's timings"
         : "Your app now uses this time keeper's timings");
     } catch (err) {
-      toast(`Couldn't update: ${err.message}`);
+      toast(`Couldn't update: ${errText(err)}`);
     } finally {
       followInFlight = false;
     }
@@ -5143,7 +5305,7 @@
   async function withdrawKeeper(mosqueId, keeper) {
     if (withdrawInFlight) return;
     if (!view.selected) return;
-    if (!requireSignIn('stop being a time keeper for this masjid', () => withdrawKeeper(mosqueId, keeper))) return;
+    if (!requireSignIn('signin.why.withdrawKeeper', () => withdrawKeeper(mosqueId, keeper))) return;
     const name = R.prettifyPersonName(keeper?.submitterName) || 'this time keeper';
     const message = window.i18n?.t('keeper.withdrawConfirm')
       ?? 'This will remove your timings from this masjid and people will no longer be able to follow you here. Continue?';
@@ -5162,7 +5324,7 @@
         ? `You are no longer a time keeper here. The masjid now uses ${R.prettifyPersonName(result.replacementKeeperName)}.`
         : 'You are no longer a time keeper for this masjid.');
     } catch (err) {
-      toast(`Could not withdraw ${name}: ${err.message}`);
+      toast(`Could not withdraw ${name}: ${errText(err)}`);
     } finally {
       withdrawInFlight = false;
     }
@@ -5199,7 +5361,7 @@
         view.me = { ...(view.me || {}), ...updated, defaultMosqueId: id };
         toast(`${mosqueName} is now your default`);
       } catch (err) {
-        toast(`${mosqueName} set locally — server sync failed: ${err.message}`);
+        toast(`${mosqueName} set locally — server sync failed: ${errText(err)}`);
       }
     } else {
       toast(`${mosqueName} is now your default on this device`);
@@ -5243,7 +5405,7 @@
       replaceMosqueEverywhere(fresh);
       paintDrawer(fresh);
     } catch (err) {
-      toast(`Couldn't refresh current times: ${err.message}`);
+      toast(`Couldn't refresh current times: ${errText(err)}`);
     }
   }
 
@@ -5379,7 +5541,7 @@
   async function submitTimings() {
     if (!view.selected) return;
     if (submitTimingsInFlight) return;
-    if (!requireSignIn('submit prayer times', () => submitTimings())) return;
+    if (!requireSignIn('signin.why.submitTimes', () => submitTimings())) return;
     // Captured now: the location wait below can take seconds, and opening
     // another masjid meanwhile must not send these times to it.
     const mosqueId = view.selected.id;
@@ -5441,7 +5603,7 @@
 
       loadContributors(submittedId);
     } catch (err) {
-      toast(`Submission failed: ${err.message}`);
+      toast(`Submission failed: ${errText(err)}`);
     } finally {
       submitTimingsInFlight = false;
       if (submitBtn) {
@@ -5618,7 +5780,7 @@
   async function scanTimetableOnce() {
     const m = view.defaultMosqueObj;
     if (!m) return;
-    if (!requireSignIn(tScan('scan.signIn', null, 'scan the timetable'), () => startTimetableScan())) return;
+    if (!requireSignIn('signin.why.scan', () => startTimetableScan())) return;
     // GPS at tap time — do not await; the camera must not wait on it.
     beginPhotoCaptureLocation();
     const capture = window.JAMAT_TIMETABLE_CAPTURE;
@@ -5657,7 +5819,7 @@
   async function startManualTimetableEntry() {
     const m = view.defaultMosqueObj;
     if (!m) return;
-    if (!requireSignIn(tScan('scan.signInEnter', null, 'enter the times'), () => startManualTimetableEntry())) return;
+    if (!requireSignIn('signin.why.enterTimes', () => startManualTimetableEntry())) return;
     await openDetail(m.id);
     await openSubmitForm({ scroll: true });
   }
@@ -5938,7 +6100,7 @@
           finishTrainingCapture(bracketUpload, null, null, false, 'unprocessed');
         }
       }
-      if (err?.status === 401) requireSignIn(tScan('scan.signIn', null, 'scan the timetable'), () => startTimetableScan());
+      if (err?.status === 401) requireSignIn('signin.why.scan', () => startTimetableScan());
       else toast(tScan('scan.failed', null, 'Could not read the timetable. Try a closer, straighter photo.'), 5000);
     } finally {
       setScanButtonsDisabled(false);
@@ -5966,7 +6128,7 @@
       await applyTimetableScan(m.id, result);
     } catch (err) {
       if (!result) finishTrainingCapture(upload, null, err, false);
-      if (err?.status === 401) requireSignIn(tScan('scan.signIn', null, 'scan the timetable'), () => startTimetableScan());
+      if (err?.status === 401) requireSignIn('signin.why.scan', () => startTimetableScan());
       else toast(tScan('scan.failed', null, 'Could not read the timetable. Try a closer, straighter photo.'), 5000);
     } finally {
       setScanButtonsDisabled(false);
@@ -6255,7 +6417,26 @@
     t.textContent = msg;
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, durationMs);
+    // A long sentence needs longer than a two-word one to be read.
+    const readMs = Math.min(9000, 1500 + String(msg || '').length * 55);
+    toastTimer = setTimeout(() => { t.hidden = true; }, Math.max(durationMs, readMs));
+  }
+
+  // The part after "Search failed: " and the like, in plain words. A
+  // dropped connection used to read "Network error: Failed to fetch".
+  // The server's own sentence is kept when it rejected the request for a
+  // reason the user can act on.
+  function errText(err) {
+    const tr = (key, fallback) => window.i18n?.t(key) ?? fallback;
+    const status = err?.status;
+    const msg = String(err?.message || '');
+    if (status === 0 || /network error|failed to fetch|load failed/i.test(msg)) {
+      return tr('err.offline', 'check your connection and try again');
+    }
+    if (status === 401) return tr('err.signedOut', "you've been signed out, please sign in again");
+    if (status === 429) return tr('err.tooMany', 'too many tries, please wait a minute');
+    if (status >= 500) return tr('err.server', 'something went wrong on our side, please try again in a minute');
+    return msg || tr('err.server', 'something went wrong on our side, please try again in a minute');
   }
 
   function escapeHtml(s = '') {
